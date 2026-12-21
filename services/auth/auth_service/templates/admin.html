@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Admin Console — Auth Service{% endblock %}
+{% block nav %}
+  <a href="/">Account</a>
+{% endblock %}
+{% block content %}
+  <h1>Admin Console</h1>
+  <p class="muted">Signed in as admin <strong>{{ admin_user.email }}</strong>.</p>
+  {% if error %}
+    <div class="alert-error">{{ error }}</div>
+  {% endif %}
+
+  <h2>Manage User Access</h2>
+  <form method="post" action="/admin/access">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="email">User</label>
+      <select id="email" name="email" style="width:100%; padding:0.5rem;">
+        {% for u in users %}
+          <option value="{{ u.email }}">{{ u.name }} ({{ u.email }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="product_slug">Product</label>
+      <select id="product_slug" name="product_slug" style="width:100%; padding:0.5rem;">
+        {% for p in products %}
+          <option value="{{ p.slug }}">{{ p.name }} ({{ p.slug }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" name="action" value="grant">Grant Access</button>
+    <button type="submit" name="action" value="revoke" style="background:#cf222e;">Revoke Access</button>
+  </form>
+
+  <h3 style="margin-top:1.5rem;">Current Access</h3>
+  <ul>
+    {% for u in users %}
+      <li>
+        <strong>{{ u.email }}</strong>:
+        {{ access_by_user.get(u.id|string, [])|sort|join(', ') or '(none)' }}
+      </li>
+    {% endfor %}
+  </ul>
+
+  <hr style="margin:1.5rem 0; border:none; border-top:1px solid var(--border);">
+
+  <h2>Register New Product</h2>
+  <form method="post" action="/admin/products">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="slug">Slug (e.g. analytics)</label>
+      <input id="slug" type="text" name="slug" required>
+    </div>
+    <div class="field">
+      <label for="name">Display Name (e.g. Analytics)</label>
+      <input id="name" type="text" name="name" required>
+    </div>
+    <div class="field">
+      <label for="client_id">Client ID</label>
+      <input id="client_id" type="text" name="client_id" required>
+    </div>
+    <div class="field">
+      <label for="client_secret">Client Secret (stored SHA-256 hashed)</label>
+      <input id="client_secret" type="password" name="client_secret" required>
+    </div>
+    <div class="field">
+      <label for="base_url">Public Base URL (e.g. http://analytics.localhost:8003)</label>
+      <input id="base_url" type="text" name="base_url" required>
+    </div>
+    <div class="field">
+      <label for="redirect_uri">Callback URL (defaults to &lt;base_url&gt;/callback)</label>
+      <input id="redirect_uri" type="text" name="redirect_uri">
+    </div>
+    <div class="field">
+      <label for="post_logout_redirect_uri">Post-Logout URL (defaults to &lt;base_url&gt;/)</label>
+      <input id="post_logout_redirect_uri" type="text" name="post_logout_redirect_uri">
+    </div>
+    <div class="field">
+      <label for="backchannel_logout_uri">Internal Back-Channel Logout URL</label>
+      <input id="backchannel_logout_uri" type="text" name="backchannel_logout_uri">
+    </div>
+    <button type="submit">Add Product</button>
+  </form>
+
+  <h3 style="margin-top:1.5rem;">Registered Products</h3>
+  <ul>
+    {% for p in products %}
+      <li><strong>{{ p.name }}</strong> (<code>{{ p.slug }}</code>) — {{ p.base_url }}</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

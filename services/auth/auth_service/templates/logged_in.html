@@ -5,4 +5,7 @@
   <p><strong>Name:</strong> {{ user.name }}</p>
   <p><strong>Email:</strong> {{ user.email }}</p>
   <p class="muted">Your central Auth session is active (expires {{ session.expires_at.strftime('%Y-%m-%d %H:%M UTC') }}).</p>
+  {% if is_admin %}
+    <p><a class="btn" href="/admin">Open Admin Console</a></p>
+  {% endif %}
 {% endblock %}

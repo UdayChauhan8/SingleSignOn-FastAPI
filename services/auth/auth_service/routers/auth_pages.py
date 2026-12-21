@@ -87,7 +87,11 @@ def home(request: Request, db: Annotated[Session, Depends(get_db)]) -> Response:
     return templates.TemplateResponse(
         request=request,
         name="logged_in.html",
-        context={"user": user, "session": auth_session},
+        context={
+            "user": user,
+            "session": auth_session,
+            "is_admin": user.email.lower() in settings.admin_email_set,
+        },
     )
 
 

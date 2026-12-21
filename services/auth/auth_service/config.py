@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     login_rate_limit_window_minutes: int = 15
     auth_cookie_name: str = "auth_session"
     csrf_cookie_name: str = "auth_csrf"
+    admin_emails: str = "uday@example.com"
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
 
 
 @lru_cache
