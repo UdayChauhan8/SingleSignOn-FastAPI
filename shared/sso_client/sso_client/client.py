@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 from fastapi import FastAPI, Request, Response, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -359,7 +359,7 @@ class SSOClient:
         return response
 
     def logout_local(self, request: Request, db: Session) -> RedirectResponse:
-        """Delete local session and cookie (central + back-channel logout added in Phase 8)."""
+        """Delete local session + cookie and redirect to Auth /logout for global sign-out."""
         raw_token = request.cookies.get(self.config.session_cookie_name)
         if raw_token:
             session_model = self.config.session_model
@@ -368,9 +368,67 @@ class SSOClient:
             )
             db.commit()
 
-        response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+        params = urlencode(
+            {
+                "client_id": self.config.client_id,
+                "post_logout_redirect_uri": f"{self.config.public_url.rstrip('/')}/",
+            }
+        )
+        auth_logout_url = f"{self.config.auth_public_url.rstrip('/')}/logout?{params}"
+        response = RedirectResponse(url=auth_logout_url, status_code=status.HTTP_303_SEE_OTHER)
         response.delete_cookie(key=self.config.session_cookie_name, path="/")
         return response
+
+    def handle_backchannel_logout(self, db: Session, *, logout_token: str) -> Response:
+        """Verify RS256 logout_token and delete all local sessions for that central_sid."""
+        if not logout_token:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"error": "invalid_request", "error_description": "Missing logout_token."},
+                headers={"Cache-Control": "no-store"},
+            )
+
+        try:
+            header = jwt.get_unverified_header(logout_token)
+            if header.get("alg") != "RS256":
+                raise jwt.InvalidTokenError("Unexpected signing algorithm.")
+            kid = header.get("kid")
+            if not kid:
+                raise jwt.InvalidTokenError("Missing kid header.")
+
+            public_key = self.jwks_cache.get_key(kid)
+            claims = jwt.decode(
+                logout_token,
+                public_key,
+                algorithms=["RS256"],
+                issuer=self.config.auth_public_url.rstrip("/"),
+                audience=self.config.client_id,
+                leeway=30,
+            )
+            if "nonce" in claims:
+                raise jwt.InvalidTokenError("logout_token must not contain nonce.")
+            events = claims.get("events")
+            backchannel_event = "http://schemas.openid.net/event/backchannel-logout"
+            if not isinstance(events, dict) or backchannel_event not in events:
+                raise jwt.InvalidTokenError("Missing backchannel-logout event claim.")
+            if not claims.get("jti"):
+                raise jwt.InvalidTokenError("Missing jti claim.")
+            sid_uuid = uuid.UUID(str(claims.get("sid", "")))
+        except (jwt.PyJWTError, httpx.HTTPError, ValueError):
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"error": "invalid_request", "error_description": "Invalid logout_token."},
+                headers={"Cache-Control": "no-store"},
+            )
+
+        session_model = self.config.session_model
+        db.execute(delete(session_model).where(session_model.central_sid == sid_uuid))
+        db.commit()
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={"status": "ok"},
+            headers={"Cache-Control": "no-store"},
+        )
 
     def install(self, app: FastAPI) -> None:
         """Attach SSO routes and the LoginRequiredError redirect handler to a FastAPI app."""

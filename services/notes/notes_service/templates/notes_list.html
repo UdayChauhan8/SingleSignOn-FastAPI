@@ -34,4 +34,15 @@
       <p class="muted">No notes yet. Create your first note above!</p>
     {% endif %}
   </section>
+
+  {% for prod in user.nav_products %}
+    {% if prod.slug == "billing" %}
+      <section class="card" style="margin-top: 1.5rem;">
+        <p class="muted" style="margin: 0;">
+          Cross-product deep link:
+          <a href="{{ prod.base_url }}/invoices/42">Open Invoice #42 in {{ prod.name }}</a>
+        </p>
+      </section>
+    {% endif %}
+  {% endfor %}
 {% endblock %}

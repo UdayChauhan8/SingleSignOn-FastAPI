@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, Request, Response, status
-from fastapi.responses import JSONResponse
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Form, Request, Response
 from sqlalchemy.orm import Session
 
 from sso_client.client import SSOClient
@@ -38,11 +39,10 @@ def create_sso_router(sso: SSOClient) -> APIRouter:
         return sso.logout_local(request, db)
 
     @router.post("/backchannel-logout")
-    def sso_backchannel_logout() -> Response:
-        # Full signed logout_token verification and central_sid purge added in Phase 8.
-        return JSONResponse(
-            status_code=status.HTTP_200_OK,
-            content={"status": "ok"},
-        )
+    def sso_backchannel_logout(
+        logout_token: Annotated[str, Form()] = "",
+        db: Session = Depends(_get_db_dep),  # noqa: B008
+    ) -> Response:
+        return sso.handle_backchannel_logout(db, logout_token=logout_token)
 
     return router

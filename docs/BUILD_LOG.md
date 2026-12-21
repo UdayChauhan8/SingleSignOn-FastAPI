@@ -104,3 +104,24 @@
 
 ### Tests
 - `tests/test_sso_phase6.py`: full SSO from Notes to Billing with zero second login prompt, verification of three distinct host-only cookies (`auth_session`, `notes_session`, `billing_session`), cold-start deep link to `/invoices/42`, and cross-user `404` for Amit on Uday's invoice.
+
+## Phase 7 — Per-Product Access Matrix and Interlinking
+
+### What Was Built
+- Dynamic interlinking in Notes (`notes_list.html`) showing a deep link to Billing's `/invoices/42` **only** when `billing` is present in `user.nav_products` (from Auth `/userinfo`).
+- End-to-end verification of the Uday / Rahul / Amit access matrix, Admin CLI `revoke` & `grant` flows, and dynamic 3rd-product discovery from `auth.products`.
+
+### Tests
+- `tests/test_access_matrix_phase7.py`: verifies Uday/Rahul/Amit nav links & 403 refusals (with zero unauthorized `app_sessions` created), `revoke` then re-login refusal, `grant` then re-login success, and a new `analytics` product row appearing automatically in Notes' nav.
+
+## Phase 8 — OIDC Back-Channel Logout
+
+### What Was Built
+- Product `GET /logout` (`sso_client`): deletes local `app_sessions` row, clears product cookie, and redirects to Auth `/logout` with `client_id` and `post_logout_redirect_uri`.
+- Auth `GET /logout` & `POST /logout` (`auth_service/services/logout.py`, `routers/oidc.py`):
+  - Validates `client_id` and exact registered `post_logout_redirect_uri`; if invalid or missing, renders a CSRF-protected `POST /logout` confirmation form (`logout_confirm.html`).
+  - Queries `auth.session_clients` for all products in the session before deleting `auth.auth_sessions`, clears `auth_session` cookie, and POSTs a signed RS256 `logout_token` (`iss`, `aud`, `iat`, `exp`, `jti`, `sid`, `events`) to each product's internal `backchannel_logout_uri`.
+- Product `POST /backchannel-logout` (`sso_client`): verifies the RS256 `logout_token` (`iss`, `aud`, `events`, `jti`, `sid`, rejects `nonce` and non-RS256) and deletes all `app_sessions` rows for that `central_sid`.
+
+### Tests
+- `tests/test_logout_phase8.py`: global logout from Notes ending Billing & Auth, global logout from Billing ending Notes & Auth, forged/HS256/missing-event `logout_token` rejection, unregistered `post_logout_redirect_uri` confirmation form, CSRF `403`, idempotent logout, and Auth logout resilience when a product is unreachable.

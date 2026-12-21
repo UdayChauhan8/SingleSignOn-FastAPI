@@ -11,8 +11,16 @@ from sqlalchemy.orm import Session
 from auth_service.config import get_settings
 from auth_service.db import get_db
 from auth_service.keys import get_jwks, verify_access_token
-from auth_service.security import sanitize_next_path
+from auth_service.security import (
+    constant_time_equals,
+    generate_random_token,
+    sanitize_next_path,
+)
 from auth_service.services.auth import get_active_auth_session
+from auth_service.services.logout import (
+    get_valid_post_logout_redirect,
+    perform_global_logout,
+)
 from auth_service.services.oidc import (
     TokenError,
     build_redirect_with_params,
@@ -210,3 +218,74 @@ def userinfo(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return JSONResponse(status_code=status.HTTP_200_OK, content=payload)
+
+
+@router.get("/logout")
+def logout_get(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    client_id: str | None = None,
+    post_logout_redirect_uri: str | None = None,
+) -> Response:
+    settings = get_settings()
+    valid_redirect = get_valid_post_logout_redirect(
+        db, client_id=client_id, post_logout_redirect_uri=post_logout_redirect_uri
+    )
+    if valid_redirect is not None:
+        perform_global_logout(db, raw_auth_token=request.cookies.get(settings.auth_cookie_name))
+        resp = RedirectResponse(url=valid_redirect, status_code=status.HTTP_302_FOUND)
+        resp.delete_cookie(key=settings.auth_cookie_name, path="/")
+        return resp
+
+    # Without valid client_id + registered redirect URI, require CSRF-protected POST confirmation.
+    csrf_token = request.cookies.get(settings.csrf_cookie_name) or generate_random_token(32)
+    resp = templates.TemplateResponse(
+        request=request,
+        name="logout_confirm.html",
+        context={"csrf_token": csrf_token, "error": None},
+    )
+    resp.set_cookie(
+        key=settings.csrf_cookie_name,
+        value=csrf_token,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        path="/",
+    )
+    return resp
+
+
+@router.post("/logout")
+def logout_post(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    csrf_token: Annotated[str, Form()] = "",
+) -> Response:
+    settings = get_settings()
+    cookie_csrf = request.cookies.get(settings.csrf_cookie_name, "")
+    if not cookie_csrf or not csrf_token or not constant_time_equals(cookie_csrf, csrf_token):
+        new_csrf = generate_random_token(32)
+        resp = templates.TemplateResponse(
+            request=request,
+            name="logout_confirm.html",
+            status_code=status.HTTP_403_FORBIDDEN,
+            context={"csrf_token": new_csrf, "error": "Invalid CSRF token. Please try again."},
+        )
+        resp.set_cookie(
+            key=settings.csrf_cookie_name,
+            value=new_csrf,
+            httponly=True,
+            samesite="lax",
+            secure=settings.cookie_secure,
+            path="/",
+        )
+        return resp
+
+    perform_global_logout(db, raw_auth_token=request.cookies.get(settings.auth_cookie_name))
+    resp = templates.TemplateResponse(
+        request=request,
+        name="logged_out.html",
+        context={},
+    )
+    resp.delete_cookie(key=settings.auth_cookie_name, path="/")
+    return resp

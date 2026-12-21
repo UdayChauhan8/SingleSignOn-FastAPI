@@ -92,3 +92,23 @@
    - Distinct hostnames (`auth.localhost`, `notes.localhost`, `billing.localhost`), distinct cookie names (`auth_session`, `notes_session`, `billing_session`), and omitting `Domain` on `set_cookie` so every cookie is strictly host-only.
 4. **Why sync `billing.invoices_id_seq` after seeding explicit ID `42`?**
    - Inserting explicit integer IDs in PostgreSQL does not advance the `SERIAL`/`IDENTITY` sequence; `setval` prevents `POST /invoices` from colliding with seeded IDs.
+
+## Phase 7 — Per-Product Access Matrix and Interlinking
+
+1. **If Rahul doesn't see a Billing link, what stops him from typing `http://billing.localhost:8002/invoices` directly?**
+   - Billing redirects him to Auth `/authorize`, which checks `auth.user_product_access` and renders `403 No access to Billing` without issuing an authorization code. Even if he reached `/callback`, `sso_client` also verifies `product_slug` in `/userinfo` before creating a session.
+2. **How do you add a third product (say Analytics) to the SSO platform?**
+   - Insert a row in `auth.products` (plus `user_product_access` grants), install `shared/sso_client` in the new service, and set its `client_id` / `client_secret` env vars. Existing products automatically show the Analytics nav link on next login.
+3. **What is the trade-off when an admin revokes access while a user already has a product session?**
+   - Because product sessions are local and short-lived (15 minutes default), revoking access prevents any new logins/re-logins immediately, while an already-issued product session expires within its 15-minute TTL.
+
+## Phase 8 — OIDC Back-Channel Logout
+
+1. **How does global logout end sessions in products without sharing cookies?**
+   - Auth records every product a central `sid` signed into inside `auth.session_clients`. On logout, Auth deletes the central session and sends a server-to-server `POST` with a signed RS256 `logout_token` containing `sid` to each product's `backchannel_logout_uri`. Each product verifies the token and deletes all local `app_sessions` rows with `central_sid == sid`.
+2. **What happens if a product is down during back-channel logout?**
+   - Auth logs the HTTP failure and still completes central logout and clears `auth_session`. As a safety net, the down product's local session expires within its short 15-minute TTL.
+3. **Why does Auth show a CSRF-protected confirmation form if `post_logout_redirect_uri` is missing or invalid?**
+   - Prevents open-redirect abuse and prevents third-party sites from triggering forced logouts via `<img src="http://auth.localhost:8000/logout">` (login/logout CSRF).
+4. **Why must `logout_token` NOT contain a `nonce` claim?**
+   - Per OIDC Back-Channel Logout 1.0, rejecting `nonce` ensures an ID token can never be replayed as a `logout_token`.
