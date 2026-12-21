@@ -195,19 +195,26 @@ def test_forged_state_reused_tx_and_external_return_to(wired_auth_transport) -> 
         tx = db.scalar(select(LoginTransaction).where(LoginTransaction.id == tx_id))
         assert tx is not None
         assert tx.return_to == "/"
+        real_state = tx.state
 
-    # Forged state on callback must fail with 400 and consume the transaction
+    # Forged state on callback must fail with 400 (does not match/consume real tx)
     forged = notes_client.get(
         "/callback", params={"code": "fake-code", "state": "forged-state"}, follow_redirects=False
     )
     assert forged.status_code == 400
-    assert "State parameter mismatch" in forged.text
+    assert "Login Expired" in forged.text
 
-    # Reusing the same tx cookie again must fail (single use)
+    # Real state consumes the tx once (even if code exchange fails), so reusing it fails
+    first_use = notes_client.get(
+        "/callback", params={"code": "fake-code", "state": real_state}, follow_redirects=False
+    )
+    assert first_use.status_code == 400
+
     reused = notes_client.get(
-        "/callback", params={"code": "fake-code", "state": "forged-state"}, follow_redirects=False
+        "/callback", params={"code": "fake-code", "state": real_state}, follow_redirects=False
     )
     assert reused.status_code == 400
+    assert "Login Expired" in reused.text
 
     # Missing tx cookie fails cleanly
     fresh_notes = TestClient(notes_app)
