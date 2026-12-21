@@ -15,6 +15,57 @@ services:
       timeout: 5s
       retries: 5
 
+  auth:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      AUTH_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sso_user}:${POSTGRES_PASSWORD:-sso_dev_password}@postgres:5432/${POSTGRES_DB:-sso_db}
+      AUTH_PUBLIC_URL: http://auth.localhost:8000
+      AUTH_INTERNAL_URL: http://auth:8000
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    volumes:
+      - auth_keys:/app/keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notes:
+    build:
+      context: .
+      dockerfile: services/notes/Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      NOTES_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sso_user}:${POSTGRES_PASSWORD:-sso_dev_password}@postgres:5432/${POSTGRES_DB:-sso_db}
+      NOTES_PUBLIC_URL: http://notes.localhost:8001
+      NOTES_INTERNAL_URL: http://notes:8001
+      NOTES_AUTH_PUBLIC_URL: http://auth.localhost:8000
+      NOTES_AUTH_INTERNAL_URL: http://auth:8000
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  billing:
+    build:
+      context: .
+      dockerfile: services/billing/Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      BILLING_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sso_user}:${POSTGRES_PASSWORD:-sso_dev_password}@postgres:5432/${POSTGRES_DB:-sso_db}
+      BILLING_PUBLIC_URL: http://billing.localhost:8002
+      BILLING_INTERNAL_URL: http://billing:8002
+      BILLING_AUTH_PUBLIC_URL: http://auth.localhost:8000
+      BILLING_AUTH_INTERNAL_URL: http://auth:8000
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   auth_keys:

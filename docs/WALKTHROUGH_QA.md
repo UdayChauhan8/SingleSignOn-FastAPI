@@ -1,0 +1,18 @@
+# Technical Walkthrough Q&A
+
+## Phase 0 — Skeleton and Docker Compose
+
+1. **Why use `auth.localhost`, `notes.localhost`, and `billing.localhost` instead of `localhost:8000/8001/8002`?**
+   - Cookies are scoped by domain/hostname, not by port. Three apps on `localhost` with different ports would share and overwrite each other's cookies. Separate hostnames keep each app's host-only cookies isolated.
+
+2. **Why does every service have both `public_url` and `internal_url` in `config.py`?**
+   - The browser runs on the host and uses `http://auth.localhost:8000` (which is also the JWT `iss` issuer). Inside Docker, containers cannot reach `auth.localhost`; they call `http://auth:8000` over Docker's bridge network for server-to-server calls (`/token`, JWKS, `/userinfo`, back-channel logout).
+
+3. **Why use schema-only isolation (`auth`, `notes`, `billing`) in one Postgres instance for now?**
+   - Separate schemas keep each service's tables and Alembic migration history cleanly separated while keeping local dev, Docker Compose, and in-process CI tests fast with a single database container. In production, each service should get its own restricted DB role or separate database.
+
+4. **Why rename `app/` to `auth_service/`, `notes_service/`, `billing_service/` and enable `pytest --import-mode=importlib`?**
+   - From Phase 5 onward, cross-service tests run Notes and Billing in-process against Auth in a single `pytest` run. Distinct package names prevent `sys.modules` collisions, and `--import-mode=importlib` prevents identically named test files (`test_health.py`) from colliding.
+
+5. **Why run containers as non-root `appuser` and use `.dockerignore` + `.gitignore`?**
+   - Running as non-root limits blast radius if a container is compromised. `.gitignore` keeps `.env` and `*.pem` keys out of Git, and `.dockerignore` keeps `.env`, `.git`, and `.venv` out of Docker image layers.
