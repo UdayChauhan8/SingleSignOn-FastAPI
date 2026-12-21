@@ -55,3 +55,16 @@
    - If an attacker gains read access to the database, they cannot exchange active authorization codes at `/token`.
 5. **What happens if a logged-in user visits a product they don't have access to?**
    - Auth checks `user_product_access` after login and renders a `403` "No access" page without issuing an authorization code.
+
+## Phase 4 — `/token`, Signing Keys, JWKS, and `/userinfo`
+
+1. **How do you prevent an authorization code from being redeemed twice under concurrent requests?**
+   - We redeem it in a single atomic SQL statement: `UPDATE auth.authorization_codes SET used_at = now() WHERE code_hash = ... AND used_at IS NULL AND expires_at > now() RETURNING *`. PostgreSQL's row lock guarantees only one transaction sees `used_at IS NULL`; all concurrent callers update 0 rows and get `400 invalid_grant`.
+2. **Why include `kid` in JWT headers and `/.well-known/jwks.json`?**
+   - `kid` (Key ID) enables zero-downtime key rotation: clients cache JWKS and re-fetch once if they encounter an unknown `kid`.
+3. **Why put `token_use="access"` and `aud=auth_public_url` on the access token, separate from the ID token?**
+   - Prevents token confusion: a product's ID token (`aud=notes-client`) cannot be accepted by `/userinfo`, and an access token cannot be accepted as an ID token by a product.
+4. **Why verify `alg=["RS256"]` explicitly in `jwt.decode`?**
+   - Prevents algorithm-confusion attacks (`alg: none` or signing with the public key using `HS256`).
+5. **Why return `Cache-Control: no-store` on `/token`?**
+   - Ensures proxies and intermediaries never cache issued ID tokens or access tokens.

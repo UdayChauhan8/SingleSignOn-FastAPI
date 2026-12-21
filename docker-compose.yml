@@ -25,6 +25,7 @@ services:
       AUTH_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sso_user}:${POSTGRES_PASSWORD:-sso_dev_password}@postgres:5432/${POSTGRES_DB:-sso_db}
       AUTH_PUBLIC_URL: http://auth.localhost:8000
       AUTH_INTERNAL_URL: http://auth:8000
+      AUTH_KEYS_DIR: /app/keys
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     volumes:
       - auth_keys:/app/keys

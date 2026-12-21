@@ -68,3 +68,14 @@
 
 ### Tests
 - `services/auth/tests/test_authorize_phase3.py`: logged-out login+resume flow, hashed code storage + 60s expiry, invalid client/redirect/inactive product refusal without redirect, invalid PKCE (`plain`) & missing params, no-access user `403`, and open-redirect sanitization.
+
+## Phase 4 — `/token`, Signing Keys, JWKS, and `/userinfo`
+
+### What Was Built
+- RS256 keypair management (`auth_service/keys.py`): auto-generates a 2048-bit RSA keypair on first run with `0o600` permissions and `kid` derived from the public key's SHA-256 fingerprint.
+- `GET /.well-known/jwks.json` and `GET /.well-known/openid-configuration` discovery endpoints.
+- `POST /token`: authenticates the product client (`client_id` + `client_secret` via `hmac.compare_digest`), atomically redeems `authorization_codes` in one SQL `UPDATE ... WHERE used_at IS NULL AND expires_at > now() RETURNING ...`, verifies PKCE `S256`, records `(sid, product_id)` in `auth.session_clients`, and returns RS256 `id_token` + 5-min `access_token` with `Cache-Control: no-store`.
+- `GET /userinfo`: verifies the Bearer RS256 `access_token` (`token_use="access"`) and returns `sub`, `email`, `name`, and active authorized `products`.
+
+### Tests
+- `services/auth/tests/test_token_jwks_userinfo_phase4.py`: discovery/JWKS, full exchange + JWKS signature verification, replay rejection, 5-thread concurrent redemption (exactly 1 winner), wrong client secret, wrong redirect_uri, cross-client code rejection, wrong PKCE verifier, expired code, tampered/HS256/ID-token rejection at `/userinfo`, and per-user product filtering.

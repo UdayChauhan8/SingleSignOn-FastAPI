@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     )
     session_ttl_hours: int = 8
     auth_code_ttl_seconds: int = 60
+    token_ttl_seconds: int = 300
+    keys_dir: str = "keys"
     min_password_length: int = 8
     login_rate_limit_attempts: int = 5
     login_rate_limit_window_minutes: int = 15

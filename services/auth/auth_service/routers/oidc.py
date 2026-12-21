@@ -2,17 +2,22 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Request, Response, status
-from fastapi.responses import RedirectResponse
+import jwt
+from fastapi import APIRouter, Depends, Form, Header, Request, Response, status
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from auth_service.config import get_settings
 from auth_service.db import get_db
+from auth_service.keys import get_jwks, verify_access_token
 from auth_service.security import sanitize_next_path
 from auth_service.services.auth import get_active_auth_session
 from auth_service.services.oidc import (
+    TokenError,
     build_redirect_with_params,
+    exchange_authorization_code,
+    get_userinfo_payload,
     get_valid_product_and_redirect,
     issue_authorization_code,
     user_has_product_access,
@@ -23,6 +28,30 @@ TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 router = APIRouter()
+
+
+@router.get("/.well-known/jwks.json")
+def jwks() -> dict:
+    """Expose active RS256 public keys for ID token verification."""
+    return get_jwks()
+
+
+@router.get("/.well-known/openid-configuration")
+def openid_configuration() -> dict[str, object]:
+    """Static OIDC discovery metadata."""
+    base = get_settings().public_url.rstrip("/")
+    return {
+        "issuer": base,
+        "authorization_endpoint": f"{base}/authorize",
+        "token_endpoint": f"{base}/token",
+        "userinfo_endpoint": f"{base}/userinfo",
+        "jwks_uri": f"{base}/.well-known/jwks.json",
+        "end_session_endpoint": f"{base}/logout",
+        "response_types_supported": ["code"],
+        "subject_types_supported": ["public"],
+        "id_token_signing_alg_values_supported": ["RS256"],
+        "code_challenge_methods_supported": ["S256"],
+    }
 
 
 @router.get("/authorize")
@@ -112,3 +141,72 @@ def authorize(
     )
     callback_url = build_redirect_with_params(redirect_uri, {"code": raw_code, "state": state})
     return RedirectResponse(url=callback_url, status_code=status.HTTP_302_FOUND)
+
+
+@router.post("/token")
+def token(
+    db: Annotated[Session, Depends(get_db)],
+    grant_type: Annotated[str, Form()] = "",
+    code: Annotated[str, Form()] = "",
+    redirect_uri: Annotated[str, Form()] = "",
+    code_verifier: Annotated[str, Form()] = "",
+    client_id: Annotated[str, Form()] = "",
+    client_secret: Annotated[str, Form()] = "",
+) -> Response:
+    settings = get_settings()
+    try:
+        payload = exchange_authorization_code(
+            db,
+            grant_type=grant_type,
+            code=code,
+            redirect_uri=redirect_uri,
+            code_verifier=code_verifier,
+            client_id=client_id,
+            client_secret=client_secret,
+            public_url=settings.public_url,
+            token_ttl_seconds=settings.token_ttl_seconds,
+        )
+    except TokenError as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": exc.error, "error_description": exc.description},
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
+
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content=payload,
+        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+    )
+
+
+@router.get("/userinfo")
+def userinfo(
+    db: Annotated[Session, Depends(get_db)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> Response:
+    if not authorization or not authorization.startswith("Bearer "):
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"error": "invalid_token", "error_description": "Missing Bearer token."},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    raw_token = authorization.removeprefix("Bearer ").strip()
+    try:
+        claims = verify_access_token(raw_token)
+    except jwt.PyJWTError:
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"error": "invalid_token", "error_description": "Invalid or expired token."},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload = get_userinfo_payload(db, user_id_str=str(claims.get("sub", "")))
+    if payload is None:
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"error": "invalid_token", "error_description": "User not found."},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return JSONResponse(status_code=status.HTTP_200_OK, content=payload)
