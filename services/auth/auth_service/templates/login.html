@@ -11,6 +11,7 @@
   {% endif %}
   <form method="post" action="/login">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ next_url or '/' }}">
     <div class="field">
       <label for="email">Email</label>
       <input id="email" type="email" name="email" value="{{ email or '' }}" required>
@@ -21,5 +22,5 @@
     </div>
     <button type="submit">Sign In</button>
   </form>
-  <p class="muted">Need an account? <a href="/register">Create one</a></p>
+  <p class="muted">Need an account? <a href="/register?next={{ next_encoded or '%2F' }}">Create one</a></p>
 {% endblock %}

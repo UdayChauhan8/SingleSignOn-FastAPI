@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+from urllib.parse import urlsplit
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -51,3 +52,21 @@ def verify_token_hash(raw_value: str, expected_hash: str) -> bool:
 def constant_time_equals(a: str, b: str) -> bool:
     """Compare two strings in constant time to prevent timing side-channels."""
     return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+
+
+def sanitize_next_path(raw_next: str | None) -> str:
+    """Allow only safe relative paths (starting with a single '/'), else fall back to '/'."""
+    if not raw_next:
+        return "/"
+    # Reject ASCII control chars (CR, LF, null, tabs, etc.) anywhere in the path.
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_next):
+        return "/"
+    # Reject backslashes because browsers normalize '/\' to '//' (protocol-relative redirect).
+    if "\\" in raw_next:
+        return "/"
+    if not raw_next.startswith("/") or raw_next.startswith("//"):
+        return "/"
+    parsed = urlsplit(raw_next)
+    if parsed.scheme or parsed.netloc:
+        return "/"
+    return raw_next

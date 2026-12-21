@@ -42,3 +42,16 @@
    - Omitting `domain` creates a **host-only** cookie, so `auth.localhost` cookies are never sent to `notes.localhost` or `billing.localhost` (and subdomains can't read parent cookies).
 5. **How are expired sessions handled?**
    - `get_active_auth_session` filters `expires_at > utc_now()` in SQL, so expired sessions are immediately treated as logged out even before `cleanup-expired` deletes the rows.
+
+## Phase 3 — The `/authorize` Endpoint
+
+1. **Why must `client_id` and `redirect_uri` be validated BEFORE `state`, `scope`, or `code_challenge`?**
+   - OAuth errors like `invalid_request` are returned by redirecting to `redirect_uri`. If you redirect before confirming `redirect_uri` is registered for an active `client_id`, an attacker can use `/authorize` as an open redirector.
+2. **Why reject `code_challenge_method=plain` and require `S256`?**
+   - `plain` sends the raw verifier in the browser URL (`code_challenge == code_verifier`), which gives zero protection if the authorization code is intercepted. `S256` sends only `BASE64URL(SHA256(verifier))`.
+3. **Why does `sanitize_next_path` reject backslashes (`\`) as well as `//`?**
+   - Browsers normalize `/\evil.com` into `//evil.com` (a protocol-relative redirect to an external host).
+4. **Why store `code_hash` instead of the raw authorization `code`?**
+   - If an attacker gains read access to the database, they cannot exchange active authorization codes at `/token`.
+5. **What happens if a logged-in user visits a product they don't have access to?**
+   - Auth checks `user_product_access` after login and renders a `403` "No access" page without issuing an authorization code.

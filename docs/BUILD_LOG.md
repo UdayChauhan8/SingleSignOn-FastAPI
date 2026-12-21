@@ -56,3 +56,15 @@
 
 ### Tests
 - `services/auth/tests/test_auth_phase2.py`: registration, login, Argon2id storage check, cookie flags, duplicate email, identical generic errors, expired session, rate limit lockout/recovery, CSRF rejection, and Admin CLI lifecycle.
+
+## Phase 3 — The `/authorize` Endpoint
+
+### What Was Built
+- `GET /authorize` (`auth_service/routers/oidc.py` + `services/oidc.py`) implementing OIDC/PKCE authorization requests.
+- Strict validation order: `client_id` (active product) and exact-match `redirect_uri` are checked **first** (rendering a `400` error page and never redirecting on failure); only after `redirect_uri` is trusted are `response_type=code`, `scope=openid`, `state`, `nonce`, `code_challenge`, and `code_challenge_method=S256` validated.
+- Login/register resume flow via `?next=...` sanitized with `sanitize_next_path()` (only relative paths starting with a single `/`, rejecting `//`, `\`, schemes, and control chars).
+- Per-product access enforcement (`user_product_access`) returning a friendly `403` "No access" page without issuing a code.
+- Short-lived (60s) single-use authorization code stored as SHA-256 hash in `auth.authorization_codes`.
+
+### Tests
+- `services/auth/tests/test_authorize_phase3.py`: logged-out login+resume flow, hashed code storage + 60s expiry, invalid client/redirect/inactive product refusal without redirect, invalid PKCE (`plain`) & missing params, no-access user `403`, and open-redirect sanitization.

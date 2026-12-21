@@ -22,6 +22,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("AUTH_COOKIE_SECURE", "COOKIE_SECURE"),
     )
     session_ttl_hours: int = 8
+    auth_code_ttl_seconds: int = 60
     min_password_length: int = 8
     login_rate_limit_attempts: int = 5
     login_rate_limit_window_minutes: int = 15

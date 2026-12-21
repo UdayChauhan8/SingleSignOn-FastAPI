@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Access Denied — Auth Service{% endblock %}
+{% block content %}
+  <h1>No access to {{ product.name }}</h1>
+  <div class="alert-error">
+    Your account (<strong>{{ user.email }}</strong>) does not have permission to access <strong>{{ product.name }}</strong>.
+  </div>
+  <p class="muted">Ask an administrator to grant access if you believe this is a mistake.</p>
+  <p><a href="/">Return to Auth home</a></p>
+{% endblock %}

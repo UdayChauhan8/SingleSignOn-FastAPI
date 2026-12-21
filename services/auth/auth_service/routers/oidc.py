@@ -1,0 +1,114 @@
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from auth_service.config import get_settings
+from auth_service.db import get_db
+from auth_service.security import sanitize_next_path
+from auth_service.services.auth import get_active_auth_session
+from auth_service.services.oidc import (
+    build_redirect_with_params,
+    get_valid_product_and_redirect,
+    issue_authorization_code,
+    user_has_product_access,
+    validate_authorize_params,
+)
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+router = APIRouter()
+
+
+@router.get("/authorize")
+def authorize(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    response_type: str | None = None,
+    client_id: str | None = None,
+    redirect_uri: str | None = None,
+    scope: str | None = None,
+    state: str | None = None,
+    nonce: str | None = None,
+    code_challenge: str | None = None,
+    code_challenge_method: str | None = None,
+) -> Response:
+    settings = get_settings()
+
+    # 1. Validate client_id and exact redirect_uri FIRST; never redirect on failure.
+    product = get_valid_product_and_redirect(db, client_id=client_id, redirect_uri=redirect_uri)
+    if product is None or redirect_uri is None:
+        return templates.TemplateResponse(
+            request=request,
+            name="authorize_error.html",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            context={
+                "error_title": "Invalid Authorization Request",
+                "error_message": "Unknown or inactive client_id, or unregistered redirect_uri.",
+            },
+        )
+
+    # 2. Validate remaining OIDC + PKCE parameters; redirect back with error if invalid.
+    param_error = validate_authorize_params(
+        response_type=response_type,
+        scope=scope,
+        state=state,
+        nonce=nonce,
+        code_challenge=code_challenge,
+        code_challenge_method=code_challenge_method,
+    )
+    if param_error is not None:
+        err_code, err_desc = param_error
+        error_params = {"error": err_code, "error_description": err_desc}
+        if state:
+            error_params["state"] = state
+        return RedirectResponse(
+            url=build_redirect_with_params(redirect_uri, error_params),
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    # 3. Require an active central Auth session; otherwise redirect to /login?next=...
+    active = get_active_auth_session(db, request.cookies.get(settings.auth_cookie_name))
+    if active is None:
+        raw_resume = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        safe_resume = sanitize_next_path(raw_resume)
+        login_url = f"/login?next={quote(safe_resume, safe='')}"
+        return RedirectResponse(url=login_url, status_code=status.HTTP_303_SEE_OTHER)
+
+    auth_session, user = active
+
+    # 4. Enforce per-product authorization before issuing any code.
+    if not user_has_product_access(db, user=user, product=product):
+        return templates.TemplateResponse(
+            request=request,
+            name="no_access.html",
+            status_code=status.HTTP_403_FORBIDDEN,
+            context={"user": user, "product": product},
+        )
+
+    # 5. Issue single-use hashed authorization code and redirect back to product.
+    if state is None or nonce is None or code_challenge is None:
+        return RedirectResponse(
+            url=build_redirect_with_params(
+                redirect_uri,
+                {"error": "invalid_request", "error_description": "Missing required parameters."},
+            ),
+            status_code=status.HTTP_302_FOUND,
+        )
+    raw_code = issue_authorization_code(
+        db,
+        user=user,
+        product=product,
+        auth_session=auth_session,
+        redirect_uri=redirect_uri,
+        code_challenge=code_challenge,
+        nonce=nonce,
+        ttl_seconds=settings.auth_code_ttl_seconds,
+    )
+    callback_url = build_redirect_with_params(redirect_uri, {"code": raw_code, "state": state})
+    return RedirectResponse(url=callback_url, status_code=status.HTTP_302_FOUND)
