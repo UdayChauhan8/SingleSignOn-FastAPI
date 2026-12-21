@@ -4,6 +4,20 @@ A custom **OpenID Connect (OIDC) on OAuth 2.0 Authorization Code + PKCE (`S256`)
 
 ---
 
+## Core Expectations Delivered
+
+| Requirement | How It Works |
+| --- | --- |
+| **Registration & Password Login** | Users register and sign in on Auth (`auth.localhost:8000`) with passwords hashed using **Argon2id**. |
+| **SSO Without Shared Cookies** | OIDC Authorization Code + PKCE (`S256`) flow with `RS256`-signed ID tokens verified via Auth's public JWKS (`/.well-known/jwks.json`). Each service runs on its own hostname (`auth.localhost`, `notes.localhost`, `billing.localhost`) with host-only `HttpOnly` cookies. |
+| **Interlinking & Deep Links** | Each product renders links only to products the user can access, including deep links (e.g., `/invoices/42`). Clicking a link signs the user in silently if needed and lands them on the exact target page. |
+| **Per-Product Access Control** | Access is stored in `auth.user_product_access` and checked at three layers: product nav links, Auth's `/authorize` & `/userinfo` endpoints, and product-local access enforcement (`403`). Admins can toggle access in `/admin`. |
+| **Global Logout** | Logging out from any service ends the central Auth session and notifies all connected products via server-to-server back-channel logout (`logout_token`), clearing their local sessions. |
+| **PostgreSQL + Docker Compose** | One `docker compose up --build` starts PostgreSQL 16 plus Auth, Notes, and Billing, running Alembic migrations and demo seed data automatically on startup. |
+| **Automated Tests** | Unit, security, and end-to-end SSO/access/logout tests via `pytest` (run locally or in GitHub Actions CI). |
+
+---
+
 ## Services & URLs
 
 | Service | Role | Public URL (Browser & `iss`) | Internal Docker URL (Server-to-Server) |
@@ -115,53 +129,48 @@ sequenceDiagram
 1. **Registration & Login:** Users register or sign in on Auth (`/register`, `/login`) with Argon2id password hashing, case-insensitive lowercase emails, CSRF tokens, and DB-backed rate limiting (5 failures / 15 min per `(email, ip)` → `429`).
 2. **SSO Between Notes and Billing:** Logging into Notes sets `auth_session` on `auth.localhost` and `notes_session` on `notes.localhost`. Clicking **Billing** triggers an OIDC+PKCE flow where Auth sees the active `auth_session` and issues a code silently with no second login screen.
 3. **Cold-Start Deep Linking (`/invoices/42`):** `require_user` stores `/invoices/42` in `login_transactions.return_to` before redirecting to Auth. After login + `/callback`, Billing redirects straight to `/invoices/42`.
-4. **Per-Product Access & Interlinking:** `/userinfo` returns only active products the user has access to in `auth.user_product_access`. Product navbars exclude the current app and hide unauthorized products, while Auth `/authorize` and `/callback` enforce `403` on direct URL access. Admins can manage access and register new products via `/admin` or `python -m auth_service.cli`.
+4. **Per-Product Access & Interlinking:** `/userinfo` returns only active products the user has access to in `auth.user_product_access`. Product navbars exclude the current app and hide unauthorized products, while Auth `/authorize` and `/callback` enforce `403` on direct URL access. Admins can manage per-user product access via `/admin` or `python -m auth_service.cli`.
 5. **Global Back-Channel Logout:** Clicking Logout in any product deletes its local session and redirects to Auth `/logout`. Auth deletes `auth_sessions`, clears `auth_session`, and POSTs a signed RS256 `logout_token` (`sid`, `events`) to every product recorded in `auth.session_clients`, ending all product sessions immediately.
 
 ---
 
 ## Key Design Decisions
 
-- **OIDC + PKCE (`S256` only):** Industry-standard browser SSO flow; `S256` protects authorization codes against interception even in browser history/redirects.
-- **RS256 & JWKS with `kid`:** Products verify ID tokens using Auth's public key from `/.well-known/jwks.json` without sharing signing secrets, and `kid` enables key rotation.
-- **Separate Host-Only Cookies per Product:** Distinct hostnames (`auth.localhost`, `notes.localhost`, `billing.localhost`) + no `Domain` attribute prevent cookie leakage across ports.
-- **Products Stored as Data (`auth.products`) + `shared/sso_client`:** Adding a new product requires a row in `auth.products` (via `/admin` or seed) plus installing `sso_client`; existing products discover it automatically via `/userinfo`.
-- **Short Product Sessions (15 min) + 8-hour Auth Session:** Balances performance with freshness—if access is revoked or a product misses a back-channel logout, silent re-login re-checks Auth within 15 minutes.
-- **Back-Channel Logout:** Server-to-server `logout_token` POSTs terminate sessions across products without shared cookies or front-channel iframes.
-- **Isolated Schemas per Service (`auth`, `notes`, `billing`):** Keeps tables and `alembic_version` histories cleanly separated in one PostgreSQL 16 instance.
+- **OIDC + PKCE (`S256`):** Standard browser SSO flow without sharing cookies across products. `S256` ensures an intercepted authorization code cannot be exchanged without the product's `code_verifier`.
+- **Asymmetric `RS256` + JWKS:** Auth signs ID tokens with its private RSA key, and products verify them with Auth's public key from `/.well-known/jwks.json` — no shared signing secret needed.
+- **Separate Host-Only Cookies per Product:** Distinct hostnames (`auth.localhost`, `notes.localhost`, `billing.localhost`) with no `Domain` attribute prevent cookies from leaking across ports.
+- **Products as Data (`auth.products`) + `shared/sso_client`:** Product metadata and access rules live in PostgreSQL (`auth.products`, `auth.user_product_access`), while Notes and Billing reuse one small client package (`shared/sso_client`) for login, callback, session checks, and logout.
+- **Short Product Sessions (15 min) + 8-hour Auth Session:** Keeps product requests fast via local DB sessions while ensuring any access revocation or missed logout is caught on silent re-login within 15 minutes.
+- **Back-Channel Logout:** Server-to-server `logout_token` POSTs terminate sessions across products cleanly without relying on shared cookies or browser iframes.
+- **Isolated Schemas per Service (`auth`, `notes`, `billing`):** Keeps each service's tables and Alembic migrations cleanly separated inside one PostgreSQL 16 instance without extra database containers.
 
 ---
 
-## Security Measures
+## Security & Simplicity Choices
 
-See [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the full mapped checklist:
-- Argon2id password hashing + timing-equalized login (`burn_password_timing`) + identical generic `401` errors.
-- DB-backed login rate limiting (`429`).
-- Double-submit CSRF tokens compared with `hmac.compare_digest` on `/register`, `/login`, `/logout` confirmation, and `/admin`.
-- Exact-match `redirect_uri` / `post_logout_redirect_uri` validation and strict relative-path `sanitize_next_path` / `sanitize_return_to`.
-- Atomic single-use SQL redemption for `authorization_codes` (`UPDATE ... WHERE used_at IS NULL AND expires_at > now() RETURNING`) and `login_transactions` (`DELETE ... RETURNING`).
-- SHA-256 hashes stored in DB for all session tokens, authorization codes, and client secrets.
-- `RS256` pinned verification (`iss`, `aud`, `exp`, `nonce`, `events`) and `0o600` private key storage in Docker volume (never in Git).
-- Security headers (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`) and structured JSON logs without secrets or query strings.
-- Owner-scoped queries returning `404` for other users' notes and invoices.
+- **Password & Token Hygiene:** Passwords use Argon2id; opaque session tokens, authorization codes, and client secrets are stored as SHA-256 hashes in PostgreSQL; all auth cookies are `HttpOnly` and `SameSite=Lax`.
+- **CSRF & Redirect Protection:** Double-submit CSRF tokens (`hmac.compare_digest`) protect state-changing forms (`/register`, `/login`, `/logout`, `/admin`), and `redirect_uri` / `next` paths are strictly validated to prevent open redirects.
+- **Single-Use Code & Transaction Redemption:** Authorization codes and login transactions are consumed atomically in SQL (`RETURNING`) so replay attempts fail.
+- **Zero Extra Infrastructure:** Login rate limiting, sessions, and audit/access state live in PostgreSQL instead of adding Redis or external queues; security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `CSP`) are applied in FastAPI middleware.
+
+See [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the detailed security checklist.
 
 ---
 
 ## Known Limitations & Trade-Offs
 
-- **Access revocation latency:** Revoking a user's access immediately blocks new logins/re-logins, while an already-issued product session remains valid until its 15-minute TTL expires.
-- **Unreachable product during logout:** If a product container is down when Auth dispatches back-channel logout, Auth logs the warning and still completes central logout; the product session expires within its 15-minute TTL.
-- **Schema-only DB isolation:** All three services share one PostgreSQL role across three schemas (`auth`, `notes`, `billing`) for local/CI simplicity.
+- **Revocation window:** Revoking a user's product access blocks new logins immediately, while an existing product session remains active until its 15-minute TTL expires.
+- **Unreachable product on logout:** If a product container is down during logout, Auth logs the failure and finishes central logout; that product's session expires naturally within 15 minutes.
+- **Single PostgreSQL role:** All three schemas (`auth`, `notes`, `billing`) share one Postgres role for local and Docker Compose simplicity.
 
 ---
 
 ## Future Improvements
 
-- Separate PostgreSQL roles (or dedicated databases) per service with least-privilege schema grants.
-- Redis-backed rate limiting and session/JWKS caching at scale.
-- Refresh tokens and automated RS256 key rotation (`kid` overlap window).
-- MFA (TOTP/WebAuthn) and social/enterprise IdP federation.
-- API gateway rate limiting and TLS termination (`COOKIE_SECURE=true`).
+- **Dedicated DB roles or instances per service** for strict least-privilege isolation across product teams.
+- **Redis** for high-throughput rate limiting, session caching, and distributed JWKS caching.
+- **Refresh tokens & automated `RS256` key rotation** (`kid` overlap window) for longer-lived sessions without re-authentication.
+- **MFA (TOTP/WebAuthn)**, **social/enterprise IdP federation**, and **TLS termination (`COOKIE_SECURE=true`)** behind a reverse proxy or API gateway.
 
 ---
 
