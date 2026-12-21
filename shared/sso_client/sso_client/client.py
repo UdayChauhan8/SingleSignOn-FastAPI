@@ -33,6 +33,7 @@ class AuthenticatedUser:
     central_sid: uuid.UUID
     products: list[dict[str, str]]
     nav_products: list[dict[str, str]]
+    auth_home_url: str = ""
     admin_url: str | None = None
 
 
@@ -114,6 +115,7 @@ class SSOClient:
             central_sid=row.central_sid,
             products=products,
             nav_products=build_nav_products(products, self.config.product_slug),
+            auth_home_url=f"{self.config.auth_public_url.rstrip('/')}/",
             admin_url=admin_url,
         )
 

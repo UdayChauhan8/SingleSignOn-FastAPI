@@ -13,6 +13,7 @@
       <span>CloudZen Billing</span>
     </a>
     <nav class="topbar-nav">
+      <a class="nav-link" href="{{ user.auth_home_url }}">Home</a>
       {% for prod in user.nav_products %}
         <a class="nav-link" href="{{ prod.base_url }}">{{ prod.name }}</a>
       {% endfor %}

@@ -14,6 +14,9 @@
     </a>
     <nav class="topbar-nav">
       {% block nav %}
+        {% if user and csrf_token %}
+          <a class="nav-link" href="/">Home</a>
+        {% endif %}
         {% if nav_products %}
           {% for prod in nav_products %}
             <a class="nav-link" href="{{ prod.base_url }}">{{ prod.name }}</a>
