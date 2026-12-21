@@ -18,3 +18,21 @@
 - `services/auth/tests/test_health.py`: verifies `GET /health` (`200` + real PostgreSQL `SELECT 1`) and env var config loading.
 - `services/notes/tests/test_health.py`: verifies `GET /health` and env var config loading.
 - `services/billing/tests/test_health.py`: verifies `GET /health` and env var config loading.
+
+## Phase 1 — Database Schema, Migrations, and Seed
+
+### What Was Built
+- SQLAlchemy 2.0 models across 3 isolated PostgreSQL schemas (`auth`, `notes`, `billing`).
+- Per-service Alembic migrations with `version_table_schema` + `include_name` isolation so each service keeps its own `alembic_version` table inside its own schema.
+- Argon2id password hashing and SHA-256 + `hmac.compare_digest` token/secret hashing in `auth_service/security.py`.
+- Idempotent seed (`auth_service/seed.py`) creating `notes` and `billing` products and 3 demo users (`Uday`, `Rahul`, `Amit`) with deterministic UUIDs.
+
+### Edge Cases Covered
+- Migrations cleanly upgrade from empty, downgrade to `base`, and re-upgrade.
+- Duplicate emails and duplicate `(user_id, product_id)` access grants fail at the DB constraint level (`IntegrityError`).
+- Seed runs multiple times without duplicating products, users, or access rows.
+
+### Tests
+- `services/auth/tests/test_models_and_seed.py`: migration up/down/up, unique email & `(user_id, product_id)` constraints, and seed idempotency.
+- `services/notes/tests/test_migrations.py`: migration up/down/up.
+- `services/billing/tests/test_migrations.py`: migration up/down/up.

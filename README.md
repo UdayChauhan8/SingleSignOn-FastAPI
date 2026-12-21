@@ -46,6 +46,14 @@ ruff format --check .
 pytest
 ```
 
+## Demo Users (Demo-Only)
+
+| User | Email | Password | Access |
+| :--- | :--- | :--- | :--- |
+| **Uday** | `uday@example.com` | `DemoPass123!` | Notes + Billing |
+| **Rahul** | `rahul@example.com` | `DemoPass123!` | Notes only |
+| **Amit** | `amit@example.com` | `DemoPass123!` | Billing only |
+
 ## AI Tools Used
 
 Gemini (Antigravity) and Claude were used as guides for explanations and code suggestions, which I typed, tested, understood, and modified myself.

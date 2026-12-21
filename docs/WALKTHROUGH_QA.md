@@ -16,3 +16,16 @@
 
 5. **Why run containers as non-root `appuser` and use `.dockerignore` + `.gitignore`?**
    - Running as non-root limits blast radius if a container is compromised. `.gitignore` keeps `.env` and `*.pem` keys out of Git, and `.dockerignore` keeps `.env`, `.git`, and `.venv` out of Docker image layers.
+
+## Phase 1 — Database Schema, Migrations, and Seed
+
+1. **Why store `alembic_version` inside each service's own schema?**
+   - Otherwise all three services would overwrite `public.alembic_version` and corrupt each other's migration history.
+2. **Why use Argon2id for passwords but SHA-256 for tokens and client secrets?**
+   - Passwords are low-entropy and need slow memory-hard hashing. Session tokens, auth codes, and client secrets are high-entropy random strings, so SHA-256 + constant-time `hmac.compare_digest` is secure and fast.
+3. **Why deterministic UUIDs for demo users?**
+   - Product seeds (Notes and Billing) can reference Uday, Rahul, and Amit by UUID without cross-schema foreign keys or querying `auth.users`.
+4. **Why store `used_at` and `expires_at` as timezone-aware UTC `DateTime(timezone=True)`?**
+   - Prevents naive/aware datetime comparison bugs and timezone drift across containers or CI runners.
+5. **Why `ondelete="CASCADE"` on `auth_sessions`, `authorization_codes`, and `session_clients`?**
+   - Deleting a user or expired/revoked `auth_session` automatically cleans up dependent rows without orphan records.
