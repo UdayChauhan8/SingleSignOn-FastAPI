@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.invoice_number }} — CloudZen Billing{% endblock %}
+{% block content %}
+  <section class="card">
+    <h1>Invoice {{ invoice.invoice_number }}</h1>
+    <p><strong>Customer:</strong> {{ invoice.customer }}</p>
+    <p><strong>Amount:</strong> ${{ invoice.amount }}</p>
+    <p><strong>Status:</strong> {{ invoice.status }}</p>
+    <p class="muted">Created {{ invoice.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</p>
+    <p><a href="/invoices">&larr; Back to all invoices</a></p>
+  </section>
+{% endblock %}

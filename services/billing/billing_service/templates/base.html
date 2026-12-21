@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Billing — CloudZen{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/invoices">CloudZen Billing</a>
+    <nav class="topbar-nav">
+      {% for prod in user.nav_products %}
+        <a href="{{ prod.base_url }}">{{ prod.name }}</a>
+      {% endfor %}
+      <span class="muted">{{ user.email }}</span>
+      <a href="/logout">Logout</a>
+    </nav>
+  </header>
+  <main class="container-wide">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

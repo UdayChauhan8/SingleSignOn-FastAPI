@@ -94,3 +94,13 @@
 
 ### Tests
 - `services/notes/tests/test_notes_sso_phase5.py`: full E2E Notes login via Auth, deep link `/notes/{id}` preservation, cross-user `404`, silent re-login on expired product session, unknown-`kid` JWKS refresh, forged `state`, single-use transaction rejection, external `return_to` sanitization, tampered ID token rejection, and friendly `502` when Auth is unreachable.
+
+## Phase 6 — Billing App and Cross-Product SSO
+
+### What Was Built
+- Billing service (`billing_service`) using the exact same `sso_client` package and `AppSessionMixin` / `LoginTransactionMixin`.
+- Invoice list (`/invoices`), create invoice (`POST /invoices`), and owner-filtered invoice detail (`/invoices/{id}` returning `404` for other users).
+- Idempotent Billing seed (`billing_service/seed.py`) seeding demo invoices for Uday (`INV-0042` at `/invoices/42`, `INV-0043`) and Amit (`INV-0101`), syncing the PostgreSQL serial sequence afterward.
+
+### Tests
+- `tests/test_sso_phase6.py`: full SSO from Notes to Billing with zero second login prompt, verification of three distinct host-only cookies (`auth_session`, `notes_session`, `billing_session`), cold-start deep link to `/invoices/42`, and cross-user `404` for Amit on Uday's invoice.

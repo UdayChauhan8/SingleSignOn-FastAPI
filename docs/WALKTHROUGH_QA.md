@@ -81,3 +81,14 @@
    - `require_user` sees no active `notes_session`, starts a fresh PKCE transaction, and redirects to Auth `/authorize`. Because Auth's 8-hour `auth_session` cookie is still valid, Auth immediately issues a new code without showing the login form.
 5. **Why is `http_client_factory` injectable in `SSOConfig`?**
    - Production uses real `httpx.Client` over Docker DNS (`http://auth:8000`), while pytest injects `httpx.ASGITransport(app=auth_app)` to run full multi-app OIDC flows in-process without Docker.
+
+## Phase 6 — Billing App and Cross-Product SSO
+
+1. **Walk me through what happens when a user signed into Notes clicks the Billing link.**
+   - Billing sees no `billing_session` cookie, creates a PKCE transaction in `billing.login_transactions` + `billing_tx` cookie, and redirects to Auth `/authorize`. Auth sees the user's `auth_session` cookie is already valid, checks `user_product_access` for Billing, and immediately issues a single-use code back to `billing.localhost:8002/callback` with no login form. Billing exchanges the code, verifies the RS256 ID token, calls `/userinfo`, and sets its own `billing_session` cookie.
+2. **How do deep links like `/invoices/42` survive a cold logged-out start?**
+   - `require_billing_user` captures `/invoices/42` in `login_transactions.return_to` before redirecting to Auth. After Auth login + callback, Billing reads `return_to` from the consumed transaction, sanitizes it with `sanitize_return_to()`, and redirects straight to `/invoices/42`.
+3. **How do you guarantee no cookie is shared between Auth, Notes, and Billing?**
+   - Distinct hostnames (`auth.localhost`, `notes.localhost`, `billing.localhost`), distinct cookie names (`auth_session`, `notes_session`, `billing_session`), and omitting `Domain` on `set_cookie` so every cookie is strictly host-only.
+4. **Why sync `billing.invoices_id_seq` after seeding explicit ID `42`?**
+   - Inserting explicit integer IDs in PostgreSQL does not advance the `SERIAL`/`IDENTITY` sequence; `setval` prevents `POST /invoices` from colliding with seeded IDs.

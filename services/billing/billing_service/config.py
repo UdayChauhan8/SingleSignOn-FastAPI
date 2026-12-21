@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     internal_url: str = "http://billing:8002"
     auth_public_url: str = "http://auth.localhost:8000"
     auth_internal_url: str = "http://auth:8000"
+    client_id: str = "billing-client"
+    client_secret: str = ""
+    session_ttl_minutes: int = 15
+    tx_ttl_minutes: int = 10
+    session_cookie_name: str = "billing_session"
+    tx_cookie_name: str = "billing_tx"
     cookie_secure: bool = Field(
         default=False,
         validation_alias=AliasChoices("BILLING_COOKIE_SECURE", "COOKIE_SECURE"),
