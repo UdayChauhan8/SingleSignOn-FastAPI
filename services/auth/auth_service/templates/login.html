@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Sign In — Auth Service{% endblock %}
+{% block nav %}
+  <a href="/register">Register</a>
+{% endblock %}
+{% block content %}
+  <h1>Sign In</h1>
+  <p class="muted">Sign in once to access your authorized CloudZen products.</p>
+  {% if error %}
+    <div class="alert-error">{{ error }}</div>
+  {% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" type="email" name="email" value="{{ email or '' }}" required>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" type="password" name="password" required>
+    </div>
+    <button type="submit">Sign In</button>
+  </form>
+  <p class="muted">Need an account? <a href="/register">Create one</a></p>
+{% endblock %}

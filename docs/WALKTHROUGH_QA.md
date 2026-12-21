@@ -29,3 +29,16 @@
    - Prevents naive/aware datetime comparison bugs and timezone drift across containers or CI runners.
 5. **Why `ondelete="CASCADE"` on `auth_sessions`, `authorization_codes`, and `session_clients`?**
    - Deleting a user or expired/revoked `auth_session` automatically cleans up dependent rows without orphan records.
+
+## Phase 2 — Registration, Login, Rate Limiting, CSRF, and Admin CLI
+
+1. **How does your CSRF protection work without a server-side CSRF table?**
+   - We use the double-submit cookie pattern: `GET` generates a 256-bit `secrets` token, sets it in an `HttpOnly`, `SameSite=Lax` cookie (`auth_csrf`), and embeds it in a hidden form input. `POST` compares both in constant time with `hmac.compare_digest`. Cross-site attackers cannot read or forge matching values.
+2. **Why do you run a dummy Argon2id check when an email is not found?**
+   - Argon2id takes ~50-100ms, while a DB lookup returning `None` takes <1ms. Without the dummy check, an attacker could measure response latency to enumerate which emails are registered.
+3. **Why rate-limit by `(email, ip)` instead of only `email` or only `ip`?**
+   - Rate-limiting only by `email` lets an attacker lock out any victim's account from anywhere. Rate-limiting only by `ip` breaks shared office/campus NATs. `(email, ip)` protects accounts without locking out everyone behind the same NAT.
+4. **Why does `set_cookie` omit the `domain` parameter?**
+   - Omitting `domain` creates a **host-only** cookie, so `auth.localhost` cookies are never sent to `notes.localhost` or `billing.localhost` (and subdomains can't read parent cookies).
+5. **How are expired sessions handled?**
+   - `get_active_auth_session` filters `expires_at > utc_now()` in SQL, so expired sessions are immediately treated as logged out even before `cleanup-expired` deletes the rows.

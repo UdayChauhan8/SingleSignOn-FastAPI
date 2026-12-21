@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Signed In — Auth Service{% endblock %}
+{% block content %}
+  <h1>You are logged in</h1>
+  <p><strong>Name:</strong> {{ user.name }}</p>
+  <p><strong>Email:</strong> {{ user.email }}</p>
+  <p class="muted">Your central Auth session is active (expires {{ session.expires_at.strftime('%Y-%m-%d %H:%M UTC') }}).</p>
+{% endblock %}

@@ -9,6 +9,7 @@ COPY services/auth/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 
 COPY services/auth/auth_service /app/auth_service
+COPY shared/static /app/static
 
 # Pre-create /app/keys with non-root ownership so the auth_keys volume is writable.
 RUN useradd --create-home --uid 10001 appuser \

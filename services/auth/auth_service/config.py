@@ -21,6 +21,12 @@ class Settings(BaseSettings):
         default=False,
         validation_alias=AliasChoices("AUTH_COOKIE_SECURE", "COOKIE_SECURE"),
     )
+    session_ttl_hours: int = 8
+    min_password_length: int = 8
+    login_rate_limit_attempts: int = 5
+    login_rate_limit_window_minutes: int = 15
+    auth_cookie_name: str = "auth_session"
+    csrf_cookie_name: str = "auth_csrf"
 
 
 @lru_cache

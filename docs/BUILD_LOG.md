@@ -36,3 +36,23 @@
 - `services/auth/tests/test_models_and_seed.py`: migration up/down/up, unique email & `(user_id, product_id)` constraints, and seed idempotency.
 - `services/notes/tests/test_migrations.py`: migration up/down/up.
 - `services/billing/tests/test_migrations.py`: migration up/down/up.
+
+## Phase 2 — Registration, Login, Rate Limiting, CSRF, and Admin CLI
+
+### What Was Built
+- Server-rendered Jinja2 UI (`/register`, `/login`, `/`) with a single shared CSS file (`shared/static/styles.css`) mounted at `/static`.
+- Double-submit CSRF protection (`auth_csrf` cookie + hidden `csrf_token` form field compared with `hmac.compare_digest`).
+- Argon2id registration (`min_password_length=8`, case-insensitive lowercase email normalization) and timing-equalized authentication (`burn_password_timing` when email doesn't exist).
+- Central `auth_sessions` creation storing only SHA-256 token hash in PostgreSQL and setting host-only `HttpOnly`, `SameSite=Lax` `auth_session` cookie (8-hour default TTL).
+- DB-backed login rate limiting (`5` failures per `15` minutes per `(email, ip)` returning `429`).
+- Admin CLI (`python -m auth_service.cli`) supporting `create-user`, `grant`, `revoke`, `list-access`, and `cleanup-expired`.
+
+### Edge Cases Covered
+- Duplicate or mixed-case emails handled cleanly.
+- Unknown email and wrong password return identical `401` status and identical message (`Invalid email or password.`).
+- Expired `auth_sessions` rows are treated as logged out.
+- Missing or mismatched CSRF token returns `403`.
+- Rate limit lockout (`429`) and automatic recovery once the 15-minute window passes.
+
+### Tests
+- `services/auth/tests/test_auth_phase2.py`: registration, login, Argon2id storage check, cookie flags, duplicate email, identical generic errors, expired session, rate limit lockout/recovery, CSRF rejection, and Admin CLI lifecycle.

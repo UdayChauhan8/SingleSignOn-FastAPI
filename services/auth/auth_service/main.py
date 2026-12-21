@@ -1,11 +1,26 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Response, status
+from fastapi.staticfiles import StaticFiles
 
 from auth_service.config import get_settings
 from auth_service.db import check_db_connection
+from auth_service.routers.auth_pages import router as auth_pages_router
 
 settings = get_settings()
 
 app = FastAPI(title="Auth Service (IdP)", version="0.1.0")
+
+
+def _resolve_static_dir() -> Path:
+    docker_static = Path("/app/static")
+    if docker_static.is_dir():
+        return docker_static
+    return Path(__file__).resolve().parents[3] / "shared" / "static"
+
+
+app.mount("/static", StaticFiles(directory=str(_resolve_static_dir())), name="static")
+app.include_router(auth_pages_router)
 
 
 @app.get("/health")
