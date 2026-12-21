@@ -8,6 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from auth_service.config import get_settings
 from auth_service.keys import sign_jwt
 from auth_service.models import (
     AuthorizationCode,
@@ -247,5 +248,6 @@ def get_userinfo_payload(db: Session, *, user_id_str: str) -> dict[str, object] 
         "sub": str(user.id),
         "email": user.email,
         "name": user.name,
+        "is_admin": user.email.lower() in get_settings().admin_email_set,
         "products": [{"slug": p.slug, "name": p.name, "base_url": p.base_url} for p in products],
     }

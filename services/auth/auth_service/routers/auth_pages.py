@@ -24,6 +24,7 @@ from auth_service.services.auth import (
     get_active_auth_session,
     register_user,
 )
+from auth_service.services.oidc import get_userinfo_payload
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -84,15 +85,21 @@ def home(request: Request, db: Annotated[Session, Depends(get_db)]) -> Response:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
     auth_session, user = active
-    return templates.TemplateResponse(
+    csrf_token = _get_or_create_csrf_token(request)
+    userinfo = get_userinfo_payload(db, user_id_str=str(user.id)) or {}
+    resp = templates.TemplateResponse(
         request=request,
         name="logged_in.html",
         context={
             "user": user,
             "session": auth_session,
             "is_admin": user.email.lower() in settings.admin_email_set,
+            "nav_products": userinfo.get("products", []),
+            "csrf_token": csrf_token,
         },
     )
+    _set_csrf_cookie(resp, csrf_token)
+    return resp
 
 
 @router.get("/register")
@@ -182,18 +189,25 @@ def register_submit(
 def login_page(request: Request, next: str | None = None) -> Response:
     csrf_token = _get_or_create_csrf_token(request)
     safe_next = sanitize_next_path(next)
+    flash = request.cookies.get("auth_flash")
+    notice = (
+        "You have been signed out. Please sign in to continue." if flash == "logged_out" else None
+    )
     response = templates.TemplateResponse(
         request=request,
         name="login.html",
         context={
             "csrf_token": csrf_token,
             "error": None,
+            "notice": notice,
             "email": "",
             "next_url": safe_next,
             "next_encoded": quote(safe_next, safe=""),
         },
     )
     _set_csrf_cookie(response, csrf_token)
+    if flash:
+        response.delete_cookie(key="auth_flash", path="/")
     return response
 
 

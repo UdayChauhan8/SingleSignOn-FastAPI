@@ -2,11 +2,18 @@
 {% block title %}{{ invoice.invoice_number }} — CloudZen Billing{% endblock %}
 {% block content %}
   <section class="card">
-    <h1>Invoice {{ invoice.invoice_number }}</h1>
-    <p><strong>Customer:</strong> {{ invoice.customer }}</p>
-    <p><strong>Amount:</strong> ${{ invoice.amount }}</p>
-    <p><strong>Status:</strong> {{ invoice.status }}</p>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
+      <h1 style="margin:0;">Invoice {{ invoice.invoice_number }}</h1>
+      <span class="badge {{ 'badge-paid' if invoice.status == 'paid' else 'badge-pending' }}">{{ invoice.status }}</span>
+    </div>
+    <div style="padding: 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin: 1.1rem 0;">
+      <p style="margin:0.35rem 0;"><strong>Customer:</strong> {{ invoice.customer }}</p>
+      <p style="margin:0.35rem 0;"><strong>Amount:</strong> ${{ invoice.amount }}</p>
+      <p style="margin:0.35rem 0;"><strong>Status:</strong> {{ invoice.status }}</p>
+    </div>
     <p class="muted">Created {{ invoice.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</p>
-    <p><a href="/invoices">&larr; Back to all invoices</a></p>
+    <div class="btn-row">
+      <a class="btn btn-outline" href="/invoices">&larr; Back to all invoices</a>
+    </div>
   </section>
 {% endblock %}

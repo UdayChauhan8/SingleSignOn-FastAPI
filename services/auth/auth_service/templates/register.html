@@ -1,11 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Register — Auth Service{% endblock %}
+{% block title %}Create Account — CloudZen Auth{% endblock %}
 {% block nav %}
-  <a href="/login">Login</a>
+  <a class="nav-link" href="/login?next={{ next_encoded or '%2F' }}">Sign In</a>
 {% endblock %}
 {% block content %}
-  <h1>Create Account</h1>
-  <p class="muted">Register a central SSO identity.</p>
+  <div class="auth-header">
+    <img class="auth-logo" src="/static/cloudzen-logo.jpg" alt="CloudZen">
+    <h1>Create CloudZen Account</h1>
+    <p class="muted">Register a central SSO identity</p>
+  </div>
   {% if error %}
     <div class="alert-error">{{ error }}</div>
   {% endif %}
@@ -24,7 +27,9 @@
       <label for="password">Password (min {{ min_password_length }} chars)</label>
       <input id="password" type="password" name="password" minlength="{{ min_password_length }}" required>
     </div>
-    <button type="submit">Register</button>
+    <button type="submit" class="btn-full">Create Account</button>
   </form>
-  <p class="muted">Already have an account? <a href="/login?next={{ next_encoded or '%2F' }}">Sign in</a></p>
+  <p class="muted" style="text-align:center; margin-top:1rem;">
+    Already have an account? <a href="/login?next={{ next_encoded or '%2F' }}">Sign in</a>
+  </p>
 {% endblock %}

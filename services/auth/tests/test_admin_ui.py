@@ -1,11 +1,11 @@
 import re
 
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 
 from auth_service.db import SessionLocal
 from auth_service.main import app
-from auth_service.models import LoginAttempt, Product
+from auth_service.models import LoginAttempt
 from auth_service.seed import seed_auth_data
 
 
@@ -80,26 +80,7 @@ def test_admin_ui_requires_admin_and_manages_access_and_products() -> None:
     )
     assert revoke_resp.status_code == 303
 
-    # Register a new product via UI (secret stored hashed)
-    prod_resp = uday.post(
-        "/admin/products",
-        data={
-            "slug": "crm-ui",
-            "name": "CRM UI",
-            "client_id": "crm-ui-client",
-            "client_secret": "super-secret-crm-value",
-            "base_url": "http://crm.localhost:8004",
-            "csrf_token": csrf,
-        },
-        follow_redirects=False,
-    )
-    assert prod_resp.status_code == 303
-
     with SessionLocal() as db:
-        prod = db.scalar(select(Product).where(Product.slug == "crm-ui"))
-        assert prod is not None
-        assert prod.client_secret_hash != "super-secret-crm-value"
-        db.delete(prod)
         db.execute(
             delete(LoginAttempt).where(
                 LoginAttempt.email.in_(["rahul@example.com", "uday@example.com"])

@@ -3,8 +3,12 @@
 {% block content %}
   <section class="card">
     <h1>{{ note.title }}</h1>
-    <p>{{ note.body }}</p>
     <p class="muted">Created {{ note.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</p>
-    <p><a href="/notes">&larr; Back to all notes</a></p>
+    <div style="padding: 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin: 1rem 0;">
+      {{ note.body }}
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-outline" href="/notes">&larr; Back to all notes</a>
+    </div>
   </section>
 {% endblock %}

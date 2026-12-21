@@ -235,6 +235,15 @@ def logout_get(
         perform_global_logout(db, raw_auth_token=request.cookies.get(settings.auth_cookie_name))
         resp = RedirectResponse(url=valid_redirect, status_code=status.HTTP_302_FOUND)
         resp.delete_cookie(key=settings.auth_cookie_name, path="/")
+        resp.set_cookie(
+            key="auth_flash",
+            value="logged_out",
+            max_age=30,
+            httponly=True,
+            samesite="lax",
+            secure=settings.cookie_secure,
+            path="/",
+        )
         return resp
 
     # Without valid client_id + registered redirect URI, require CSRF-protected POST confirmation.

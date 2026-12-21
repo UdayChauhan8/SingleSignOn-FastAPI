@@ -9,11 +9,11 @@
     <form method="post" action="/notes">
       <div class="field">
         <label for="title">Title</label>
-        <input id="title" type="text" name="title" required>
+        <input id="title" type="text" name="title" placeholder="Meeting notes..." required>
       </div>
       <div class="field">
         <label for="body">Body</label>
-        <textarea id="body" name="body" rows="3" required></textarea>
+        <textarea id="body" name="body" rows="3" placeholder="Write your note..." required></textarea>
       </div>
       <button type="submit">Save Note</button>
     </form>
@@ -22,11 +22,14 @@
   <section class="card">
     <h1>Your Notes</h1>
     {% if notes %}
-      <ul>
+      <ul class="item-list">
         {% for note in notes %}
-          <li style="margin-bottom: 0.5rem;">
-            <a href="/notes/{{ note.id }}"><strong>{{ note.title }}</strong></a>
-            <span class="muted">({{ note.created_at.strftime('%Y-%m-%d %H:%M UTC') }})</span>
+          <li class="item-card">
+            <div>
+              <a class="item-title" href="/notes/{{ note.id }}">{{ note.title }}</a>
+              <div class="item-meta">Created {{ note.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</div>
+            </div>
+            <a class="btn btn-sm" href="/notes/{{ note.id }}">Open Note</a>
           </li>
         {% endfor %}
       </ul>
@@ -38,10 +41,13 @@
   {% for prod in user.nav_products %}
     {% if prod.slug == "billing" %}
       <section class="card" style="margin-top: 1.5rem;">
-        <p class="muted" style="margin: 0;">
-          Cross-product deep link:
-          <a href="{{ prod.base_url }}/invoices/42">Open Invoice #42 in {{ prod.name }}</a>
-        </p>
+        <div class="item-card" style="background: var(--bg);">
+          <div>
+            <strong>Cross-Product Deep Link</strong>
+            <div class="item-meta">Jump directly to a specific invoice in {{ prod.name }} via SSO.</div>
+          </div>
+          <a class="btn btn-sm" href="{{ prod.base_url }}/invoices/42">Open Invoice #42 in {{ prod.name }}</a>
+        </div>
       </section>
     {% endif %}
   {% endfor %}

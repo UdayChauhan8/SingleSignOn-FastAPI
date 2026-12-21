@@ -10,13 +10,14 @@ from sqlalchemy.orm import Session
 from auth_service.config import get_settings
 from auth_service.db import get_db
 from auth_service.models import Product, User, UserProductAccess
-from auth_service.security import constant_time_equals, generate_random_token, hash_token
+from auth_service.security import constant_time_equals, generate_random_token
 from auth_service.services.auth import (
     AuthError,
     get_active_auth_session,
     grant_product_access,
     revoke_product_access,
 )
+from auth_service.services.oidc import get_userinfo_payload
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -77,12 +78,16 @@ def _render_admin(
     for uid, slug in access_rows:
         access_by_user.setdefault(str(uid), []).append(slug)
 
+    userinfo = get_userinfo_payload(db, user_id_str=str(admin_user.id)) or {}
     resp = templates.TemplateResponse(
         request=request,
         name="admin.html",
         status_code=status_code,
         context={
             "admin_user": admin_user,
+            "user": admin_user,
+            "is_admin": True,
+            "nav_products": userinfo.get("products", []),
             "users": users,
             "products": products,
             "access_by_user": access_by_user,
@@ -144,70 +149,4 @@ def admin_update_access(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    return RedirectResponse(url="/admin", status_code=status.HTTP_303_SEE_OTHER)
-
-
-@router.post("/products")
-def admin_create_product(
-    request: Request,
-    db: Annotated[Session, Depends(get_db)],
-    slug: Annotated[str, Form()] = "",
-    name: Annotated[str, Form()] = "",
-    client_id: Annotated[str, Form()] = "",
-    client_secret: Annotated[str, Form()] = "",
-    base_url: Annotated[str, Form()] = "",
-    redirect_uri: Annotated[str, Form()] = "",
-    post_logout_redirect_uri: Annotated[str, Form()] = "",
-    backchannel_logout_uri: Annotated[str, Form()] = "",
-    csrf_token: Annotated[str, Form()] = "",
-) -> Response:
-    admin_user, error_resp = _require_admin(request, db)
-    if error_resp is not None:
-        return error_resp
-    if not _verify_csrf(request, csrf_token):
-        return _render_admin(
-            request,
-            db,
-            admin_user=admin_user,
-            error="Invalid CSRF token.",
-            status_code=status.HTTP_403_FORBIDDEN,
-        )
-
-    clean_slug = slug.strip().lower()
-    clean_client_id = client_id.strip()
-    if not clean_slug or not name.strip() or not clean_client_id or not client_secret:
-        return _render_admin(
-            request,
-            db,
-            admin_user=admin_user,
-            error="Slug, name, client_id, and client_secret are required.",
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    existing = db.scalar(
-        select(Product).where((Product.slug == clean_slug) | (Product.client_id == clean_client_id))
-    )
-    if existing is not None:
-        return _render_admin(
-            request,
-            db,
-            admin_user=admin_user,
-            error="A product with that slug or client_id already exists.",
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    clean_base = base_url.strip().rstrip("/")
-    product = Product(
-        slug=clean_slug,
-        name=name.strip(),
-        client_id=clean_client_id,
-        client_secret_hash=hash_token(client_secret),
-        base_url=clean_base,
-        redirect_uris=[redirect_uri.strip() or f"{clean_base}/callback"],
-        post_logout_redirect_uris=[post_logout_redirect_uri.strip() or f"{clean_base}/"],
-        backchannel_logout_uri=backchannel_logout_uri.strip() or f"{clean_base}/backchannel-logout",
-        is_active=True,
-    )
-    db.add(product)
-    db.commit()
     return RedirectResponse(url="/admin", status_code=status.HTTP_303_SEE_OTHER)

@@ -3,17 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Auth Service{% endblock %}</title>
+  <title>{% block title %}CloudZen Auth{% endblock %}</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="topbar-brand" href="/">CloudZen Auth (IdP)</a>
+    <a class="topbar-brand" href="/">
+      <img class="topbar-logo" src="/static/cloudzen-logo.jpg" alt="CloudZen">
+      <span>CloudZen Auth</span>
+    </a>
     <nav class="topbar-nav">
-      {% block nav %}{% endblock %}
+      {% block nav %}
+        {% if nav_products %}
+          {% for prod in nav_products %}
+            <a class="nav-link" href="{{ prod.base_url }}">{{ prod.name }}</a>
+          {% endfor %}
+        {% endif %}
+        {% if is_admin %}
+          <a class="nav-link" href="/admin">Admin</a>
+        {% endif %}
+        {% if user and csrf_token %}
+          <span class="muted">{{ user.email }}</span>
+          <form method="post" action="/logout" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn-outline" style="padding:0.35rem 0.8rem;">Logout</button>
+          </form>
+        {% endif %}
+      {% endblock %}
     </nav>
   </header>
-  <main class="container">
+  <main class="{% block main_class %}container{% endblock %}">
     <section class="card">
       {% block content %}{% endblock %}
     </section>

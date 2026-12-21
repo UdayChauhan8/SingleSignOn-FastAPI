@@ -1,8 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Admin Console — Auth Service{% endblock %}
-{% block nav %}
-  <a href="/">Account</a>
-{% endblock %}
+{% block title %}Admin Console — CloudZen Auth{% endblock %}
+{% block main_class %}container-wide{% endblock %}
 {% block content %}
   <h1>Admin Console</h1>
   <p class="muted">Signed in as admin <strong>{{ admin_user.email }}</strong>.</p>
@@ -44,44 +42,6 @@
   </ul>
 
   <hr style="margin:1.5rem 0; border:none; border-top:1px solid var(--border);">
-
-  <h2>Register New Product</h2>
-  <form method="post" action="/admin/products">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="field">
-      <label for="slug">Slug (e.g. analytics)</label>
-      <input id="slug" type="text" name="slug" required>
-    </div>
-    <div class="field">
-      <label for="name">Display Name (e.g. Analytics)</label>
-      <input id="name" type="text" name="name" required>
-    </div>
-    <div class="field">
-      <label for="client_id">Client ID</label>
-      <input id="client_id" type="text" name="client_id" required>
-    </div>
-    <div class="field">
-      <label for="client_secret">Client Secret (stored SHA-256 hashed)</label>
-      <input id="client_secret" type="password" name="client_secret" required>
-    </div>
-    <div class="field">
-      <label for="base_url">Public Base URL (e.g. http://analytics.localhost:8003)</label>
-      <input id="base_url" type="text" name="base_url" required>
-    </div>
-    <div class="field">
-      <label for="redirect_uri">Callback URL (defaults to &lt;base_url&gt;/callback)</label>
-      <input id="redirect_uri" type="text" name="redirect_uri">
-    </div>
-    <div class="field">
-      <label for="post_logout_redirect_uri">Post-Logout URL (defaults to &lt;base_url&gt;/)</label>
-      <input id="post_logout_redirect_uri" type="text" name="post_logout_redirect_uri">
-    </div>
-    <div class="field">
-      <label for="backchannel_logout_uri">Internal Back-Channel Logout URL</label>
-      <input id="backchannel_logout_uri" type="text" name="backchannel_logout_uri">
-    </div>
-    <button type="submit">Add Product</button>
-  </form>
 
   <h3 style="margin-top:1.5rem;">Registered Products</h3>
   <ul>

@@ -8,13 +8,19 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="topbar-brand" href="/invoices">CloudZen Billing</a>
+    <a class="topbar-brand" href="/invoices">
+      <img class="topbar-logo" src="/static/cloudzen-logo.jpg" alt="CloudZen">
+      <span>CloudZen Billing</span>
+    </a>
     <nav class="topbar-nav">
       {% for prod in user.nav_products %}
-        <a href="{{ prod.base_url }}">{{ prod.name }}</a>
+        <a class="nav-link" href="{{ prod.base_url }}">{{ prod.name }}</a>
       {% endfor %}
+      {% if user.admin_url %}
+        <a class="nav-link" href="{{ user.admin_url }}">Admin</a>
+      {% endif %}
       <span class="muted">{{ user.email }}</span>
-      <a href="/logout">Logout</a>
+      <a class="btn btn-outline" href="/logout" style="padding:0.35rem 0.8rem;">Logout</a>
     </nav>
   </header>
   <main class="container-wide">

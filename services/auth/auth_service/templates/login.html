@@ -1,11 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Sign In — Auth Service{% endblock %}
+{% block title %}Sign In — CloudZen Auth{% endblock %}
 {% block nav %}
-  <a href="/register">Register</a>
+  <a class="nav-link" href="/register?next={{ next_encoded or '%2F' }}">Register</a>
 {% endblock %}
 {% block content %}
-  <h1>Sign In</h1>
-  <p class="muted">Sign in once to access your authorized CloudZen products.</p>
+  <div class="auth-header">
+    <img class="auth-logo" src="/static/cloudzen-logo.jpg" alt="CloudZen">
+    <h1>Sign in to CloudZen</h1>
+    <p class="muted">Single Sign-On for Notes and Billing</p>
+  </div>
+  {% if notice %}
+    <div class="alert-info">{{ notice }}</div>
+  {% endif %}
   {% if error %}
     <div class="alert-error">{{ error }}</div>
   {% endif %}
@@ -20,7 +26,9 @@
       <label for="password">Password</label>
       <input id="password" type="password" name="password" required>
     </div>
-    <button type="submit">Sign In</button>
+    <button type="submit" class="btn-full">Sign In</button>
   </form>
-  <p class="muted">Need an account? <a href="/register?next={{ next_encoded or '%2F' }}">Create one</a></p>
+  <p class="muted" style="text-align:center; margin-top:1rem;">
+    Need an account? <a href="/register?next={{ next_encoded or '%2F' }}">Create one</a>
+  </p>
 {% endblock %}

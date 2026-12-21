@@ -85,6 +85,8 @@ def _drive_to_auth_authorize(
 def test_uday_rahul_amit_access_matrix_and_interlinking(wired_all_products) -> None:
     with AuthSessionLocal() as db:
         seed_auth_data(db)
+    cli_main(["revoke", "--email", "rahul@example.com", "--product", "billing"])
+    cli_main(["revoke", "--email", "amit@example.com", "--product", "notes"])
     with BillingSessionLocal() as db:
         seed_billing_data(db)
 
@@ -102,6 +104,7 @@ def test_uday_rahul_amit_access_matrix_and_interlinking(wired_all_products) -> N
     notes_html = u_notes.get("/notes").text
     assert "http://billing.localhost:8002" in notes_html
     assert "http://billing.localhost:8002/invoices/42" in notes_html
+    assert "http://auth.localhost:8000/admin" in notes_html
 
     status_b, cb_b = _drive_to_auth_authorize(
         u_billing, u_auth, path="/invoices", email="uday@example.com"
@@ -124,6 +127,7 @@ def test_uday_rahul_amit_access_matrix_and_interlinking(wired_all_products) -> N
     r_notes.get(cb_rn.removeprefix("http://notes.localhost:8001"), follow_redirects=False)
     rahul_notes_html = r_notes.get("/notes").text
     assert "http://billing.localhost:8002" not in rahul_notes_html
+    assert "/admin" not in rahul_notes_html
 
     status_rb, body_rb = _drive_to_auth_authorize(
         r_billing, r_auth, path="/invoices", email="rahul@example.com"
@@ -146,6 +150,7 @@ def test_uday_rahul_amit_access_matrix_and_interlinking(wired_all_products) -> N
     a_billing.get(cb_ab.removeprefix("http://billing.localhost:8002"), follow_redirects=False)
     amit_billing_html = a_billing.get("/invoices").text
     assert "http://notes.localhost:8001" not in amit_billing_html
+    assert "/admin" not in amit_billing_html
 
     status_an, body_an = _drive_to_auth_authorize(
         a_notes, a_auth, path="/notes", email="amit@example.com"

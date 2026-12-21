@@ -33,6 +33,7 @@ class AuthenticatedUser:
     central_sid: uuid.UUID
     products: list[dict[str, str]]
     nav_products: list[dict[str, str]]
+    admin_url: str | None = None
 
 
 class LoginRequiredError(Exception):
@@ -45,7 +46,7 @@ class LoginRequiredError(Exception):
 
 def build_nav_products(products: list[dict[str, str]], current_slug: str) -> list[dict[str, str]]:
     """Return authorized product links excluding the current product."""
-    return [p for p in products if p.get("slug") != current_slug]
+    return [p for p in products if p.get("slug") != current_slug and not p.get("is_admin_link")]
 
 
 def _render_error_page(status_code: int, title: str, message: str) -> HTMLResponse:
@@ -102,6 +103,10 @@ class SSOClient:
             return None
 
         products = list(row.products or [])
+        admin_url = next(
+            (p.get("base_url") for p in products if p.get("is_admin_link")),
+            None,
+        )
         return AuthenticatedUser(
             sub=row.user_sub,
             email=row.email,
@@ -109,6 +114,7 @@ class SSOClient:
             central_sid=row.central_sid,
             products=products,
             nav_products=build_nav_products(products, self.config.product_slug),
+            admin_url=admin_url,
         )
 
     def require_user(self, request: Request, db: Session) -> AuthenticatedUser:
@@ -335,13 +341,23 @@ class SSOClient:
             )
 
         raw_session_token = generate_random_token(32)
+        stored_products = list(products)
+        if userinfo.get("is_admin"):
+            stored_products.append(
+                {
+                    "slug": "_admin",
+                    "name": "Admin",
+                    "base_url": f"{self.config.auth_public_url.rstrip('/')}/admin",
+                    "is_admin_link": True,
+                }
+            )
         session_model = self.config.session_model
         app_session = session_model(
             token_hash=hash_token(raw_session_token),
             user_sub=uuid.UUID(str(claims["sub"])),
             email=str(userinfo.get("email", claims.get("email", ""))),
             name=str(userinfo.get("name", claims.get("name", ""))),
-            products=products,
+            products=stored_products,
             central_sid=uuid.UUID(str(claims["sid"])),
             expires_at=utc_now() + timedelta(minutes=self.config.session_ttl_minutes),
         )
