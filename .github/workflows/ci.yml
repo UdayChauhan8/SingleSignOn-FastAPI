@@ -50,6 +50,16 @@ jobs:
           ruff check .
           ruff format --check .
 
+      - name: Run database migrations
+        env:
+          AUTH_DATABASE_URL: postgresql+psycopg://sso_user:sso_dev_password@localhost:5432/sso_db
+          NOTES_DATABASE_URL: postgresql+psycopg://sso_user:sso_dev_password@localhost:5432/sso_db
+          BILLING_DATABASE_URL: postgresql+psycopg://sso_user:sso_dev_password@localhost:5432/sso_db
+        run: |
+          alembic -c services/auth/alembic.ini upgrade head
+          alembic -c services/notes/alembic.ini upgrade head
+          alembic -c services/billing/alembic.ini upgrade head
+
       - name: Run pytest against PostgreSQL 16
         env:
           AUTH_DATABASE_URL: postgresql+psycopg://sso_user:sso_dev_password@localhost:5432/sso_db
