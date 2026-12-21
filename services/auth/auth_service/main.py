@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 
 from auth_service.config import get_settings
 from auth_service.db import check_db_connection
+from auth_service.hardening import install_hardening
 from auth_service.routers.admin import router as admin_router
 from auth_service.routers.auth_pages import router as auth_pages_router
 from auth_service.routers.oidc import router as oidc_router
@@ -22,6 +23,7 @@ def _resolve_static_dir() -> Path:
 
 
 app.mount("/static", StaticFiles(directory=str(_resolve_static_dir())), name="static")
+install_hardening(app, service_name=settings.service_name)
 app.include_router(auth_pages_router)
 app.include_router(admin_router)
 app.include_router(oidc_router)

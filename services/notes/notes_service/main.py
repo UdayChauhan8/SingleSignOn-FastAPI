@@ -7,6 +7,7 @@ from notes_service.config import get_settings
 from notes_service.db import check_db_connection
 from notes_service.routers.notes import router as notes_router
 from notes_service.sso import sso_client
+from sso_client import install_hardening
 
 settings = get_settings()
 
@@ -21,6 +22,7 @@ def _resolve_static_dir() -> Path:
 
 
 app.mount("/static", StaticFiles(directory=str(_resolve_static_dir())), name="static")
+install_hardening(app, service_name=settings.service_name)
 sso_client.install(app)
 app.include_router(notes_router)
 

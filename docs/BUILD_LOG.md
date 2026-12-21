@@ -125,3 +125,15 @@
 
 ### Tests
 - `tests/test_logout_phase8.py`: global logout from Notes ending Billing & Auth, global logout from Billing ending Notes & Auth, forged/HS256/missing-event `logout_token` rejection, unregistered `post_logout_redirect_uri` confirmation form, CSRF `403`, idempotent logout, and Auth logout resilience when a product is unreachable.
+
+## Phase 9 — Hardening and Cleanup
+
+### What Was Built
+- Security headers middleware (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`) on Auth, Notes, and Billing (`auth_service/hardening.py` and `sso_client/hardening.py`).
+- Structured JSON access logging with `X-Request-ID` propagation that logs only `method`, `path` (never query strings, cookies, or form bodies), `status_code`, and `duration_ms`.
+- Friendly HTML error pages for `404`, `403`, and `500` (never exposing stack traces).
+- Product cleanup utilities (`sso_client/cleanup.py`, `notes_service.cleanup`, `billing_service.cleanup`) for expired `app_sessions` and `login_transactions`.
+- Written security checklist audit in `docs/SECURITY_AUDIT.md`.
+
+### Tests
+- `tests/test_hardening_phase9.py`: verifies security headers and friendly 404 pages on all 3 services, cleanup of expired records across Auth/Notes/Billing, and that logs never contain passwords or query parameters.

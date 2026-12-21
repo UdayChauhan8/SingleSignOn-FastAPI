@@ -112,3 +112,12 @@
    - Prevents open-redirect abuse and prevents third-party sites from triggering forced logouts via `<img src="http://auth.localhost:8000/logout">` (login/logout CSRF).
 4. **Why must `logout_token` NOT contain a `nonce` claim?**
    - Per OIDC Back-Channel Logout 1.0, rejecting `nonce` ensures an ID token can never be replayed as a `logout_token`.
+
+## Phase 9 — Hardening and Cleanup
+
+1. **Why does your access logger log `request.url.path` and never `request.url.query`?**
+   - OIDC `/authorize` and `/callback` pass `code`, `state`, and `nonce` in query parameters; logging `request.url.query` would leak authorization codes into log files.
+2. **Why set `frame-ancestors 'none'` in CSP as well as `X-Frame-Options: DENY`?**
+   - Prevents clickjacking attacks where an attacker embeds Auth's `/login` or `/authorize` inside a hidden iframe. `X-Frame-Options: DENY` covers legacy browsers while CSP `frame-ancestors` is the modern standard.
+3. **How do you handle `COOKIE_SECURE` between local dev and production?**
+   - Controlled by the `COOKIE_SECURE` env var (`false` for local `http://*.localhost`, `true` behind HTTPS in production so cookies are never sent over plaintext HTTP).

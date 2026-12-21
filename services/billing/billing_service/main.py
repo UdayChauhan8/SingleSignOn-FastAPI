@@ -7,6 +7,7 @@ from billing_service.config import get_settings
 from billing_service.db import check_db_connection
 from billing_service.routers.invoices import router as invoices_router
 from billing_service.sso import sso_client
+from sso_client import install_hardening
 
 settings = get_settings()
 
@@ -21,6 +22,7 @@ def _resolve_static_dir() -> Path:
 
 
 app.mount("/static", StaticFiles(directory=str(_resolve_static_dir())), name="static")
+install_hardening(app, service_name=settings.service_name)
 sso_client.install(app)
 app.include_router(invoices_router)
 
