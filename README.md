@@ -27,12 +27,11 @@ A custom **OpenID Connect (OIDC) on OAuth 2.0 Authorization Code + PKCE (`S256`)
    cp .env.example .env
    ```
 
-3. **Start the full stack, run migrations, seed demo data, and smoke-test:**
+3. **Start the full stack:**
    ```bash
-   chmod +x scripts/smoke_test.sh
-   ./scripts/smoke_test.sh
+   docker compose up --build
    ```
-   *(Or run `docker compose up --build -d --wait`, then `docker compose exec -T <svc> alembic upgrade head` for `auth`, `notes`, `billing`, and `docker compose exec -T auth python -m auth_service.seed` + `billing` seed.)*
+   Alembic migrations and demo data (users, products, and sample invoices) are applied automatically at container startup. *(Optional: run `./scripts/smoke_test.sh` to verify health, discovery, JWKS, and OIDC redirects.)*
 
 4. **Open in browser:**
    - Notes: `http://notes.localhost:8001/notes`
@@ -135,7 +134,7 @@ sequenceDiagram
 
 ## Security Measures
 
-See [docs/SECURITY_AUDIT.md](file:///home/chauhan_817/AuthService/docs/SECURITY_AUDIT.md) for the full mapped checklist:
+See [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the full mapped checklist:
 - Argon2id password hashing + timing-equalized login (`burn_password_timing`) + identical generic `401` errors.
 - DB-backed login rate limiting (`429`).
 - Double-submit CSRF tokens compared with `hmac.compare_digest` on `/register`, `/login`, `/logout` confirmation, and `/admin`.
@@ -176,7 +175,7 @@ ruff format --check .
 pytest -v
 ```
 
-GitHub Actions CI ([.github/workflows/ci.yml](file:///home/chauhan_817/AuthService/.github/workflows/ci.yml)) runs `ruff check`, `ruff format --check`, Alembic migrations, and the full `pytest` suite against PostgreSQL 16 on every push.
+GitHub Actions CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `ruff check`, `ruff format --check`, Alembic migrations, and the full `pytest` suite against PostgreSQL 16 on every push.
 
 ---
 

@@ -23,7 +23,7 @@ USER appuser
 
 EXPOSE 8002
 
-HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"
 
-CMD ["uvicorn", "billing_service.main:app", "--host", "0.0.0.0", "--port", "8002"]
+CMD ["sh", "-c", "alembic upgrade head && python -m billing_service.seed && exec uvicorn billing_service.main:app --host 0.0.0.0 --port 8002"]

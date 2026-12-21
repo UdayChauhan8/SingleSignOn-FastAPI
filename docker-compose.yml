@@ -26,6 +26,8 @@ services:
       AUTH_PUBLIC_URL: http://auth.localhost:8000
       AUTH_INTERNAL_URL: http://auth:8000
       AUTH_KEYS_DIR: /app/keys
+      NOTES_CLIENT_SECRET: ${NOTES_CLIENT_SECRET:-dev-notes-client-secret-change-in-prod}
+      BILLING_CLIENT_SECRET: ${BILLING_CLIENT_SECRET:-dev-billing-client-secret-change-in-prod}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     volumes:
       - auth_keys:/app/keys

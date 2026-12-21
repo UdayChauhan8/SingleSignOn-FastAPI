@@ -305,3 +305,63 @@ def test_tampered_id_token_via_mocked_token_response(wired_auth_transport) -> No
     with NotesSessionLocal() as db:
         db.execute(delete(Note))
         db.commit()
+
+
+def test_callback_already_logged_in_and_wrong_state_preserves_tx(wired_auth_transport) -> None:
+    with AuthSessionLocal() as db:
+        seed_auth_data(db)
+
+    # (a) Callback arriving when user already has a session returns 303 to "/"
+    notes_client = TestClient(notes_app)
+    auth_client = TestClient(auth_app)
+    cb_resp = _complete_sso_login(
+        notes_client, auth_client, path="/notes", email="uday@example.com"
+    )
+    assert cb_resp.status_code == 303
+
+    dup_cb = notes_client.get(
+        "/callback",
+        params={"code": "unused-code", "state": "unused-state"},
+        follow_redirects=False,
+    )
+    assert dup_cb.status_code == 303
+    assert dup_cb.headers["location"] == "/"
+
+    # (b) Wrong-state callback does not consume the valid transaction; real callback still logs in
+    notes_client2 = TestClient(notes_app)
+    auth_client2 = TestClient(auth_app)
+    r1 = notes_client2.get("/notes", follow_redirects=False)
+    assert r1.status_code == 303
+    auth_path = r1.headers["location"].removeprefix("http://auth.localhost:8000")
+    r_login = auth_client2.get(auth_path, follow_redirects=False)
+    login_page = auth_client2.get(r_login.headers["location"])
+    r_post = auth_client2.post(
+        "/login",
+        data={
+            "email": "uday@example.com",
+            "password": "DemoPass123!",
+            "csrf_token": _extract_csrf(login_page.text),
+            "next": _extract_next(login_page.text),
+        },
+        follow_redirects=False,
+    )
+    r_auth = auth_client2.get(r_post.headers["location"], follow_redirects=False)
+    assert r_auth.status_code == 302
+    cb_path = r_auth.headers["location"].removeprefix("http://notes.localhost:8001")
+
+    wrong_cb = notes_client2.get(
+        "/callback",
+        params={"code": "wrong-code", "state": "wrong-state"},
+        follow_redirects=False,
+    )
+    assert wrong_cb.status_code == 400
+    assert "Login Expired" in wrong_cb.text
+
+    real_cb = notes_client2.get(cb_path, follow_redirects=False)
+    assert real_cb.status_code == 303
+    assert real_cb.headers["location"] == "/notes"
+    assert notes_client2.get("/notes").status_code == 200
+
+    with AuthSessionLocal() as db:
+        db.execute(delete(LoginAttempt).where(LoginAttempt.email == "uday@example.com"))
+        db.commit()

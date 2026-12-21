@@ -202,6 +202,10 @@ class SSOClient:
                 "Sign-in Cancelled",
                 f"Authorization failed: {error}",
             )
+        if self.get_current_user(request, db) is not None:
+            response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+            response.delete_cookie(key=self.config.tx_cookie_name, path="/")
+            return response
         if not code or not state:
             return _render_error_page(
                 status.HTTP_400_BAD_REQUEST,
@@ -227,7 +231,7 @@ class SSOClient:
         # Consume the transaction atomically in one DELETE ... RETURNING statement (single use).
         tx_row = db.execute(
             delete(tx_model)
-            .where(tx_model.id == tx_uuid)
+            .where(tx_model.id == tx_uuid, tx_model.state == state)
             .returning(
                 tx_model.state,
                 tx_model.code_verifier,
