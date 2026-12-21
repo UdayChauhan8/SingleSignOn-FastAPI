@@ -1,0 +1,22 @@
+# Environment files with real secrets or local DB passwords
+.env
+.env.*
+!.env.example
+
+# Cryptographic keys (RS256 private keys must never enter git history)
+*.pem
+*.key
+keys/
+
+# Python virtual environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# OS / editor noise
+.DS_Store
+.vscode/
+.idea/
