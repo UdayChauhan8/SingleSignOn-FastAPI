@@ -137,3 +137,11 @@
 
 ### Tests
 - `tests/test_hardening_phase9.py`: verifies security headers and friendly 404 pages on all 3 services, cleanup of expired records across Auth/Notes/Billing, and that logs never contain passwords or query parameters.
+
+## Phase 10 — End-to-End Journey, Smoke Script, and Documentation
+
+### What Was Built
+- Full-journey end-to-end test (`tests/test_e2e_full_journey_phase10.py`): registration → Notes-only access & Billing 403 refusal → Billing grant & silent SSO (3 distinct host-only cookies) → invoice creation & cold-start deep link → global logout ending all sessions.
+- Copied `alembic.ini` and `alembic/` into all three Dockerfiles so `docker compose exec <svc> alembic upgrade head` works from a fresh clone.
+- Live-stack smoke test script (`scripts/smoke_test.sh`).
+- Complete `README.md` with Mermaid architecture & sequence diagrams, 5 user journeys, design decisions, security measures, trade-offs, future improvements, and honest AI tools attribution.

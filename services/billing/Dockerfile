@@ -12,6 +12,8 @@ COPY shared/sso_client /tmp/sso_client
 RUN pip install --no-cache-dir /tmp/sso_client && rm -rf /tmp/sso_client
 
 COPY services/billing/billing_service /app/billing_service
+COPY services/billing/alembic.ini /app/alembic.ini
+COPY services/billing/alembic /app/alembic
 COPY shared/static /app/static
 
 RUN useradd --create-home --uid 10001 appuser \

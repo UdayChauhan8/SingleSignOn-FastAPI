@@ -121,3 +121,10 @@
    - Prevents clickjacking attacks where an attacker embeds Auth's `/login` or `/authorize` inside a hidden iframe. `X-Frame-Options: DENY` covers legacy browsers while CSP `frame-ancestors` is the modern standard.
 3. **How do you handle `COOKIE_SECURE` between local dev and production?**
    - Controlled by the `COOKIE_SECURE` env var (`false` for local `http://*.localhost`, `true` behind HTTPS in production so cookies are never sent over plaintext HTTP).
+
+## Phase 10 — End-to-End Review
+
+1. **If you had to scale this system to 10x traffic, what would you change first?**
+   - Move `login_attempts` rate limiting and `auth_sessions` / `app_sessions` lookups to Redis with TTLs, put an API gateway/reverse proxy with TLS termination (`COOKIE_SECURE=true`) in front, and separate `auth` into its own database instance.
+2. **Walk through how a request to `/invoices/42` works from a completely logged-out browser.**
+   - Billing's `require_billing_user` sees no `billing_session`, stores `return_to="/invoices/42"` + PKCE `code_verifier` + `state` + `nonce` in `billing.login_transactions`, sets `billing_tx` cookie, and redirects to Auth `/authorize`. Auth validates `client_id` + `redirect_uri`, sees no `auth_session`, redirects to `/login?next=/authorize?...`, authenticates the user, resumes `/authorize`, checks `user_product_access`, issues a 60s hashed code, and redirects to Billing `/callback`. Billing consumes the transaction, exchanges the code at `/token`, verifies the RS256 ID token via JWKS, fetches `/userinfo`, creates `billing.app_sessions`, and redirects to `/invoices/42`.
