@@ -79,3 +79,18 @@
 
 ### Tests
 - `services/auth/tests/test_token_jwks_userinfo_phase4.py`: discovery/JWKS, full exchange + JWKS signature verification, replay rejection, 5-thread concurrent redemption (exactly 1 winner), wrong client secret, wrong redirect_uri, cross-client code rejection, wrong PKCE verifier, expired code, tampered/HS256/ID-token rejection at `/userinfo`, and per-user product filtering.
+
+## Phase 5 — Shared `sso_client` Library and Notes App
+
+### What Was Built
+- `shared/sso_client` package:
+  - `AppSessionMixin` & `LoginTransactionMixin` (`sso_client/models.py`) shared by product schemas without duplicating column definitions.
+  - `JWKSCache` (`sso_client/jwks.py`) caching Auth's RS256 public keys and refreshing once when an unknown `kid` is encountered.
+  - `SSOClient` (`sso_client/client.py`) & `create_sso_router` (`sso_client/router.py`): PKCE `S256` transaction creation, single-use `DELETE ... RETURNING` transaction consumption, injectable `http_client_factory`, RS256 ID token verification (`iss`, `aud`, `exp` with 30s leeway, `nonce`), `/userinfo` lookup, local `app_sessions` creation, `require_user` dependency, and `build_nav_products()`.
+- Notes app (`notes_service`):
+  - `GET /`, `GET /notes`, `POST /notes`, `GET /notes/{id}` protected by `require_notes_user`.
+  - Owner-filtered queries returning `404` when another user requests a note.
+  - Server-rendered templates with nav bar showing user email, authorized product links, and Logout.
+
+### Tests
+- `services/notes/tests/test_notes_sso_phase5.py`: full E2E Notes login via Auth, deep link `/notes/{id}` preservation, cross-user `404`, silent re-login on expired product session, unknown-`kid` JWKS refresh, forged `state`, single-use transaction rejection, external `return_to` sanitization, tampered ID token rejection, and friendly `502` when Auth is unreachable.

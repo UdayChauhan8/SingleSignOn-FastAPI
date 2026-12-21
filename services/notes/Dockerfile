@@ -12,6 +12,7 @@ COPY shared/sso_client /tmp/sso_client
 RUN pip install --no-cache-dir /tmp/sso_client && rm -rf /tmp/sso_client
 
 COPY services/notes/notes_service /app/notes_service
+COPY shared/static /app/static
 
 RUN useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app

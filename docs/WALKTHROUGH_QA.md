@@ -68,3 +68,16 @@
    - Prevents algorithm-confusion attacks (`alg: none` or signing with the public key using `HS256`).
 5. **Why return `Cache-Control: no-store` on `/token`?**
    - Ensures proxies and intermediaries never cache issued ID tokens or access tokens.
+
+## Phase 5 — Shared `sso_client` Library and Notes App
+
+1. **How do `sso_client` and the product apps share `app_sessions` and `login_transactions` without duplicating models?**
+   - `sso_client` defines SQLAlchemy mixins (`AppSessionMixin`, `LoginTransactionMixin`), and each product inherits them in its own schema-bound `Base` (`notes` and `billing`), keeping migrations independent per service.
+2. **Why is `login_transactions` deleted with `DELETE ... WHERE id = ... RETURNING *` during `/callback`?**
+   - Guarantees a login transaction can only be used once, preventing callback replay attacks even under concurrent requests.
+3. **Why does Notes return `404` instead of `403` when Rahul requests Uday's `/notes/{id}`?**
+   - Returning `404` avoids confirming whether a given note ID exists at all (prevents ID enumeration).
+4. **How does silent re-login work when Notes' 15-minute session expires?**
+   - `require_user` sees no active `notes_session`, starts a fresh PKCE transaction, and redirects to Auth `/authorize`. Because Auth's 8-hour `auth_session` cookie is still valid, Auth immediately issues a new code without showing the login form.
+5. **Why is `http_client_factory` injectable in `SSOConfig`?**
+   - Production uses real `httpx.Client` over Docker DNS (`http://auth:8000`), while pytest injects `httpx.ASGITransport(app=auth_app)` to run full multi-app OIDC flows in-process without Docker.
